@@ -170,6 +170,15 @@ def test_the_cabinet_never_takes_the_pharmacy_database_for_its_own(avromed, monk
     storage.refuse_database_of_another_profile(_database_of("aloe"))
 
 
+def test_a_pharmacy_command_never_writes_into_the_cabinet_database(db_session):
+    # Команда, запущенная в каталоге кабинета без его окружения, — аптечная:
+    # она начала бы собирать сайты прямо в зеркало.
+    db_session.add(storage.Tenant(slug="default", name="Default (aloe)", client_site="aloe"))
+    db_session.commit()
+    with pytest.raises(storage.DatabaseOfAnotherProfile, match="PM_PROFILE=avromed"):
+        storage.refuse_database_of_another_profile(lambda: db_session)
+
+
 # ─── Каталог не собирается и не правится ────────────────────────────────────
 
 
@@ -311,6 +320,19 @@ def test_beaten_list_keeps_real_gaps_and_drops_suspicious_pairs():
         8.0,
         20.0,
     )
+    # Самый дешёвый конкурент неправдоподобен — берётся следующий.
+    (item,) = position.beaten_on_sites(
+        [_row(7, pharmonline=10.0, aloe=2.0, aptekonline=8.0)], "pharmonline"
+    )
+    assert (item["rival"], item["gap_pct"]) == ("Aptekonline", 20.0)
+    # Фасовки разные: сравнивались штуки — показываются цены штук, а не пачек.
+    packs = _row(8, pharmonline=10.0, aloe=21.0)
+    packs["spread_basis"] = "unit"
+    packs["prices"]["pharmonline"]["unit_price"] = 0.5
+    packs["prices"]["aloe"]["unit_price"] = 0.35
+    (item,) = position.beaten_on_sites([packs], "pharmonline")
+    assert (item["own_price"], item["rival_price"], item["per_unit"]) == (0.5, 0.35, True)
+    assert item["gap_pct"] == 30.0
     many = [_row(n, pharmonline=10.0, aloe=10.0 - n / 10) for n in range(1, 20)]
     shown = position.beaten_on_sites(many, "pharmonline")
     assert len(shown) == position.BEATEN_LIMIT

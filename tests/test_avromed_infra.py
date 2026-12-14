@@ -56,7 +56,8 @@ def test_units_belong_to_the_cabinet_only():
     }
     for unit in UNITS:
         body = unit.read_text(encoding="utf-8")
-        assert "/etc/pharmacy-monitor" not in body and "electro" not in body, unit.name
+        own = body.replace("InaccessiblePaths=-/etc/pharmacy-monitor -/etc/electro-monitor", "")
+        assert "/etc/pharmacy-monitor" not in own and "electro" not in own, unit.name
         for line in body.splitlines():
             if line.startswith(("WorkingDirectory=", "ReadWritePaths=")):
                 assert "/opt/pharmacy-monitor" not in line, (unit.name, line)
@@ -86,6 +87,34 @@ def test_ports_are_the_cabinets_own():
     assert f"API_PORT={api.group(1)}" in sync
     # Аптечный экземпляр, Grafana, Prometheus и экземпляр электроники.
     assert len(ports) == 2 and ports.isdisjoint({"8080", "3000", "3001", "9090", "8090", "3010"})
+
+
+def test_installer_asks_only_for_files_that_exist():
+    # Сценарий требует их от выложенного кода: опечатка — и установка невозможна.
+    install = _text("install.sh")
+    listed = re.findall(r"^for needed in (.+); do$", install, re.M)
+    assert len(listed) == 2
+    for base, names in zip((INFRA, ROOT), listed, strict=True):
+        for name in names.split():
+            assert (base / name).is_file(), name
+
+
+def test_rollback_names_every_unit_it_stops():
+    # `systemctl disable` шаблонов не понимает: таймеры вернулись бы после перезагрузки.
+    line = next(x for x in _text("install.sh").splitlines() if "systemctl disable --now" in x)
+    assert "*" not in line
+    done = subprocess.run(
+        ["bash", "-c", f"echo {line.split('--now')[1]}"], capture_output=True, text=True
+    )
+    enabled = {unit.name for unit in UNITS if "[Install]" in unit.read_text("utf-8")}
+    assert set(done.stdout.split()) == enabled
+
+
+def test_pharmacy_secrets_are_hidden_from_the_cabinet_processes():
+    for unit in UNITS:
+        body = unit.read_text("utf-8")
+        if "User=pm" in body:
+            assert "InaccessiblePaths=-/etc/pharmacy-monitor" in body, unit.name
 
 
 def test_no_trace_of_the_template():

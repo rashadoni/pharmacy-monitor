@@ -1487,7 +1487,10 @@ def refuse_database_of_another_profile(session_factory) -> None:
     Отказ — только когда метка называет сайт ДРУГОГО известного профиля.
     Экземпляру с зеркалом (avromed) этого мало: сайты у него те же, что у
     аптечного, а зеркало пишет каталог целиком, поэтому чужой для него любая
-    метка, кроме сайта его собственного клиента.
+    метка, кроме сайта его собственного клиента. И наоборот: базу,
+    которую завёл такой экземпляр, аптечная команда (сбор) не трогает; узнаётся
+    она и по имени арендатора — его пишет тот же первый `init_db`. Одной меткой
+    сайта аптечную базу остановить нельзя.
     Пустая метка, незнакомый сайт и недоступная база отказом не считаются:
     проверка не должна останавливать экземпляр, чья база просто старше её.
     """
@@ -1498,20 +1501,22 @@ def refuse_database_of_another_profile(session_factory) -> None:
             client_site = session.scalar(
                 _select(Tenant.client_site).where(Tenant.slug == "default")
             )
+            name = session.scalar(_select(Tenant.name).where(Tenant.slug == "default"))
     except Exception:
         return
     if not client_site or client_site == site_profile.CLIENT_SITE:
         return
+    others = [
+        profile
+        for profile in site_profile.PROFILES.values()
+        if profile.name != site_profile.PROFILE.name
+    ]
+    # Сайт бывает у двух профилей сразу: хозяин базы — тот, чей это клиент.
+    owner = next((p.name for p in others if p.client_site == client_site), None)
     if client_site in site_profile.SITES and not site_profile.is_mirrored():
-        return
-    owner = next(
-        (
-            profile.name
-            for profile in site_profile.PROFILES.values()
-            if client_site in profile.sites and profile.name != site_profile.PROFILE.name
-        ),
-        None,
-    )
+        if owner is None or name != f"Default ({client_site})":
+            return
+    owner = owner or next((p.name for p in others if client_site in p.sites), None)
     if owner is None:
         return
     raise DatabaseOfAnotherProfile(

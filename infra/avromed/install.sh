@@ -69,7 +69,7 @@ for needed in install.sh sync.sh make-env.py Caddyfile.block systemd/avromed-mon
 done
 [[ -d $SRC/src && -x $PY ]] || { echo "нет аптечного экземпляра в $SRC" >&2; exit 1; }
 [[ -r $SRC_ENV ]] || { echo "нет $SRC_ENV" >&2; exit 1; }
-for needed in src/site_profile.py src/avromed_matcher.py src/catalog_file.py src/site_routes.py; do
+for needed in src/site_profile.py src/mirror.py src/position.py; do
     [[ -f $SRC/$needed ]] || { echo "в $SRC нет $needed — сначала выкладка main" >&2; exit 1; }
 done
 
@@ -150,6 +150,7 @@ else
     sudo -u postgres psql -qX -v ON_ERROR_STOP=1 <<SQL
 SET log_statement = 'none';
 SET log_min_error_statement = 'panic';
+SET log_min_duration_statement = -1;
 DO \$role\$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$DB') THEN
         CREATE ROLE $DB;
@@ -253,7 +254,7 @@ if (( ! CHECK )); then
   systemctl enable --now avromed-monitor-health.timer
 
 Откат (аптечный экземпляр не затрагивает, кроме перезапуска Caddy):
-  systemctl disable --now 'avromed-monitor-*.timer' avromed-monitor-api avromed-monitor-frontend
+  systemctl disable --now avromed-monitor-{mirror,sync,health}.timer avromed-monitor-{api,frontend}.service
   rm /etc/systemd/system/avromed-monitor-* $WRAPPER; rm -r $LIB; systemctl daemon-reload
   # Caddy: вернуть файл из $CADDYFILE.bak.*-avromed и systemctl restart caddy
   # База и каталоги остаются. Убрать совсем (сначала права в аптечной базе):

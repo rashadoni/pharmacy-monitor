@@ -16,6 +16,8 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
+# Учётка pm общая с аптечным экземпляром: его секреты этому процессу не видны.
+InaccessiblePaths=-/etc/pharmacy-monitor -/etc/electro-monitor
 ReadWritePaths=/opt/avromed-monitor/data /opt/avromed-monitor/logs
 StandardOutput=journal
 StandardError=journal

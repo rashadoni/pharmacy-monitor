@@ -276,6 +276,45 @@ def test_the_mirror_waits_for_a_running_scrape(databases, tmp_path):
         assert session.scalar(select(func.count()).select_from(storage.Product)) == 0
 
 
+def test_an_abandoned_source_run_is_not_waited_for_in_silence(databases, tmp_path):
+    owner, source, target = databases
+    _seed(owner)
+    with Session(owner) as session:
+        session.add(
+            _run(
+                "aloe", status="running", finished_at=None, started_at=utcnow() - timedelta(hours=4)
+            )
+        )
+        session.commit()
+    done = _mirror(source, target, tmp_path)
+    assert done.returncode != 0 and "has not finished" in done.stderr
+
+
+def test_edits_between_scrapes_arrive_and_lost_costs_are_reported(databases, tmp_path):
+    owner, source, target = databases
+    _seed(owner)
+    assert _mirror(source, target, tmp_path).returncode == 0
+    with owner.begin() as connection:
+        connection.execute(text("UPDATE matches SET canonical_name = 'Другое имя'"))
+    renamed = _mirror(source, target, tmp_path)
+    assert "mirror: synced" in renamed.stdout and "matches: +0 ~1 -0" in renamed.stdout
+    assert "mirror: unchanged" in _mirror(source, target, tmp_path).stdout
+
+    with Session(_target(target)) as session:
+        match_id = session.scalar(select(storage.Match.id))
+        session.add(
+            storage.SupplierPrice(canonical_id=match_id, supplier_name="x", purchase_price=2)
+        )
+        session.commit()
+    with owner.begin() as connection:
+        connection.execute(text("DELETE FROM supplier_prices"))
+        connection.execute(text("UPDATE products SET canonical_id = NULL"))
+        connection.execute(text("DELETE FROM matches"))
+    dissolved = _mirror(source, target, tmp_path)
+    assert dissolved.returncode == 0, dissolved.stderr[-3000:]
+    assert "mirror_own_rows_lost" in dissolved.stdout + dissolved.stderr
+
+
 def test_a_hollow_source_does_not_empty_the_cabinet(databases, tmp_path):
     owner, source, target = databases
     _seed(owner)
@@ -295,6 +334,8 @@ def test_the_cabinet_role_cannot_read_what_is_not_mirrored(databases):
         "SELECT email FROM tenant_users",
         "SELECT purchase_price FROM supplier_prices",
         "SELECT error_message FROM runs",
+        "SELECT catalog_verification_reason FROM runs",
+        "SELECT error FROM wolt_scrapes",
         "SELECT count(*) FROM stock_levels",
         "DELETE FROM products",
     ):

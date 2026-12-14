@@ -56,6 +56,17 @@ def _gap(own_price: float, rival_price: float) -> float | None:
     return share if share < MAX_GAP_SHARE else None
 
 
+def _largest_gap(
+    own_price: float, offers: Iterable[tuple[str, float]]
+) -> tuple[str, float, float] | None:
+    """(конкурент, его цена, доля) — самый дешёвый из тех, чья цена правдоподобна."""
+    fits = [(gap, key, price) for key, price in offers if (gap := _gap(own_price, price))]
+    if not fits:
+        return None
+    gap, key, price = max(fits)
+    return key, price, gap
+
+
 def _top(found: list[dict]) -> list[dict]:
     found.sort(key=lambda item: (-item["gap_pct"], item["name"].lower()))
     return found[:BEATEN_LIMIT]
@@ -78,17 +89,23 @@ def beaten_on_sites(rows: Iterable[dict[str, Any]], own: str) -> list[dict]:
         ]
         if not others:
             continue
-        site, best = min(others, key=lambda pair: _compared_value(row, pair[1]))
-        gap = _gap(_compared_value(row, mine), _compared_value(row, best))
-        if gap is None:
+        own_value = _compared_value(row, mine)
+        found_gap = _largest_gap(own_value, [(site, _compared_value(row, e)) for site, e in others])
+        if found_gap is None:
             continue
+        site, value, gap = found_gap
+        # Фасовки разные — сравнивались цены за штуку, их и показывать: цена пачки
+        # конкурента может быть выше, и «дешевле» рядом с ней читалось бы ошибкой.
+        per_unit = row.get("spread_basis") == "unit"
+        best = row["prices"][site]
         found.append(
             {
                 "id": row["canonical_id"],
                 "name": mine.get("name") or row["name"],
-                "own_price": mine["price"],
+                "own_price": round(own_value, 2) if per_unit else mine["price"],
                 "rival": site_profile.SITE_TITLES[site],
-                "rival_price": best["price"],
+                "rival_price": round(value, 2) if per_unit else best["price"],
+                "per_unit": per_unit,
                 "gap_pct": round(gap * 100, 1),
                 "own_url": mine.get("url"),
                 "rival_url": best.get("url"),
@@ -106,10 +123,11 @@ def beaten_on_wolt(rows: Iterable[dict[str, Any]], own: str, titles: dict[str, s
         others = [(v, o) for v, o in row["prices"].items() if v != own and o["in_stock"]]
         if not others:
             continue
-        venue, best = min(others, key=lambda pair: pair[1]["price"])
-        gap = _gap(mine["price"], best["price"])
-        if gap is None:
+        found_gap = _largest_gap(mine["price"], [(venue, o["price"]) for venue, o in others])
+        if found_gap is None:
             continue
+        venue, _, gap = found_gap
+        best = row["prices"][venue]
         found.append(
             {
                 "id": None,
@@ -117,6 +135,7 @@ def beaten_on_wolt(rows: Iterable[dict[str, Any]], own: str, titles: dict[str, s
                 "own_price": mine["price"],
                 "rival": titles.get(venue, venue),
                 "rival_price": best["price"],
+                "per_unit": False,
                 "gap_pct": round(gap * 100, 1),
                 "own_url": mine["url"],
                 "rival_url": best["url"],

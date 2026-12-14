@@ -1056,6 +1056,8 @@ export type BeatenRow = {
   own_price: number;
   rival: string;
   rival_price: number;
+  /** Цены — за штуку: фасовки разные. */
+  per_unit: boolean;
   gap_pct: number;
   own_url: string | null;
   rival_url: string | null;

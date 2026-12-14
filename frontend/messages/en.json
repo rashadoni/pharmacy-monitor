@@ -976,6 +976,7 @@
     "users_subtitle": "Who has access and with which role",
     "own_price": "ours {price}",
     "rival_price": "{name} {price}",
+    "per_unit": "prices per piece, pack sizes differ",
     "updated": "updated {when}",
     "no_pairs": "No products shared with competitors yet.",
     "load_error": "Could not count the prices. Check the connection and try again.",

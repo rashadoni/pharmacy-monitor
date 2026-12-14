@@ -976,6 +976,7 @@
     "users_subtitle": "Kimin girişi var və hansı rolla",
     "own_price": "bizdə {price}",
     "rival_price": "{name} {price}",
+    "per_unit": "qiymət bir ədəd üçündür, qablaşdırma fərqlidir",
     "updated": "yeniləndi: {when}",
     "no_pairs": "Rəqiblərlə ortaq məhsul hələ yoxdur.",
     "load_error": "Qiymətləri hesablamaq alınmadı. Bağlantını yoxlayıb yenidən cəhd edin.",

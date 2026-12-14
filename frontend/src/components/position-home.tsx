@@ -245,6 +245,7 @@ function BeatenList({ rows, locale }: { rows: BeatenRow[]; locale: string }) {
             <PriceLink url={row.rival_url}>
               {t("rival_price", { name: row.rival, price: formatPrice(row.rival_price, locale) })}
             </PriceLink>
+            {row.per_unit && <> · {t("per_unit")}</>}
           </span>
         </li>
       ))}

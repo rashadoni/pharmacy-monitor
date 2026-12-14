@@ -33,6 +33,7 @@ import re
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import timedelta
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -42,6 +43,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 from sqlalchemy.types import JSON
 
+from src._time import utcnow
 from src import site_profile, storage
 
 log = structlog.get_logger()
@@ -51,6 +53,10 @@ STATE_ENV = "MIRROR_STATE_FILE"
 DEFAULT_STATE_FILE = "data/mirror_state.json"
 # Источник, в котором осталось меньше этой доли прошлых товаров, не зеркалится.
 MIN_SHARE_OF_CURRENT = 0.5
+# Ночь сборов трёх сайтов — около часа. Прогон, который не закрыт дольше этого, —
+# оборванный: зеркало стоит из-за него молча, поэтому команда отказывает, и юнит
+# видно в `failed`.
+STUCK_RUN_HOURS = 3
 _LOCK_KEY = "price_monitor_catalogue_mirror"
 # Сигналы, которые экземпляр считает сам по отзеркаленным сборам. Каналов нет:
 # письма включают получателю отдельно, в настройках.
@@ -82,7 +88,7 @@ class MirroredTable:
 
     @property
     def name(self) -> str:
-        return self.model.__tablename__
+        return self.model.__table__.name
 
     @property
     def columns(self) -> tuple[str, ...]:
@@ -125,7 +131,9 @@ TABLES: tuple[MirroredTable, ...] = (
     ),
     MirroredTable(storage.Match),
     # Причина сбоя сбора — внутреннее дело источника.
-    MirroredTable(storage.Run, withheld=frozenset({"error_message"})),
+    MirroredTable(
+        storage.Run, withheld=frozenset({"error_message", "catalog_verification_reason"})
+    ),
     MirroredTable(
         storage.Product,
         # Ручная категория — правка оператора источника, а не каталог.
@@ -141,11 +149,12 @@ TABLES: tuple[MirroredTable, ...] = (
     MirroredTable(storage.OfferObservation, query=_OBSERVATIONS_QUERY),
     MirroredTable(storage.WoltItem, unique_text="item_id", unique_scope=("venue",)),
     MirroredTable(storage.WoltPriceChange),
-    MirroredTable(storage.WoltScrape),
+    MirroredTable(storage.WoltScrape, withheld=frozenset({"error"})),
 )
 
 # Отпечаток каталога: одинаковый у источника и зеркала — копировать нечего.
-# `products.canonical_id` в нём ради правок пар, сделанных между сборами.
+# `products.canonical_id` и свёртки строк в нём ради правок оператора, сделанных
+# между сборами: пары, их названия и отметки, ярлыки категорий.
 _FINGERPRINT = text(
     """
     SELECT (SELECT max(id) FROM runs),
@@ -156,8 +165,12 @@ _FINGERPRINT = text(
            (SELECT max(last_seen_at) FROM products),
            (SELECT sum(id::bigint * (canonical_id % 1000003 + 1)) FROM products
              WHERE canonical_id IS NOT NULL),
+           (SELECT count(url_dead_at) FROM products),
            (SELECT count(*) FROM matches),
+           (SELECT sum(hashtext(concat_ws('|', id, canonical_name, needs_review, is_manual))
+                       ::bigint) FROM matches),
            (SELECT count(*) FROM categories),
+           (SELECT sum(hashtext(categories::text)::bigint) FROM categories),
            (SELECT max(id) FROM wolt_scrapes),
            (SELECT max(finished_at) FROM wolt_scrapes)
     """
@@ -339,6 +352,23 @@ def _delete_gone(target: Connection, table: MirroredTable) -> int:
     ).rowcount
 
 
+def _report_lost_own_rows(target: Connection) -> None:
+    """Пару распустил оператор источника — уходят и свои закупочные цены на ней.
+
+    Переносить их не к чему: пары больше нет. Но молча это не проходит.
+    """
+    for model in (storage.SupplierPrice, storage.StockLevel):
+        name = model.__table__.name
+        lost = target.scalar(
+            text(
+                f'SELECT count(*) FROM "{name}" own WHERE NOT EXISTS '
+                "(SELECT 1 FROM mirror_matches s WHERE s.id = own.canonical_id)"
+            )
+        )
+        if lost:
+            log.warning("mirror_own_rows_lost", table=name, rows=lost)
+
+
 def _refuse_hollow_source(source: Connection, target: Connection) -> None:
     count = text("SELECT count(*) FROM products")
     theirs, ours = source.scalar(count) or 0, target.scalar(count) or 0
@@ -361,6 +391,17 @@ def sync(source_url: str, target_url: str, *, force: bool = False) -> MirrorResu
             _refuse_missing_columns(source)
             if source.scalar(text("SELECT EXISTS (SELECT 1 FROM runs WHERE finished_at IS NULL)")):
                 log.info("mirror_source_busy")
+                stuck = source.scalar(
+                    text(
+                        "SELECT min(id) FROM runs WHERE finished_at IS NULL AND started_at < :since"
+                    ),
+                    {"since": utcnow() - timedelta(hours=STUCK_RUN_HOURS)},
+                )
+                if stuck is not None:
+                    raise MirrorError(
+                        f"source run #{stuck} has not finished for over {STUCK_RUN_HOURS} hours: "
+                        "nothing is mirrored until it is closed"
+                    )
                 return MirrorResult("source_busy")
             theirs = tuple(source.execute(_FINGERPRINT).one())
             if not force and theirs == tuple(target.execute(_FINGERPRINT).one()):
@@ -370,6 +411,7 @@ def sync(source_url: str, target_url: str, *, force: bool = False) -> MirrorResu
             for table in TABLES:
                 _copy_to_staging(source, target, table)
             written = {table.name: _upsert(target, table) for table in TABLES}
+            _report_lost_own_rows(target)
             removed = {table.name: _delete_gone(target, table) for table in reversed(TABLES)}
     finally:
         target_engine.dispose()
