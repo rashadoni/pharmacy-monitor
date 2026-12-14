@@ -58,8 +58,9 @@ def databases():
         owner = create_engine(_url(base, source))
         storage.Base.metadata.create_all(owner)
         with owner.begin() as connection:
-            grants = mirror.grants_sql(role).replace("BEGIN;", "").replace("COMMIT;", "")
-            connection.exec_driver_sql(grants)
+            # Прежнее право, которого список больше не даёт: должно быть отозвано.
+            connection.execute(text(f"GRANT SELECT ON supplier_prices, runs TO {role}"))
+        mirror.apply_grants(_url(base, source), role)
         with Session(owner) as session:
             # Метка базы: аптечный экземпляр.
             session.add(storage.Tenant(slug="default", name="x", client_site="pharmonline"))

@@ -251,6 +251,18 @@ def test_grants_name_only_the_catalogue():
         mirror.grants_sql('x"; DROP TABLE runs; --')
 
 
+def test_grants_are_given_by_the_owner_of_the_catalogue(monkeypatch):
+    # Аптечный экземпляр права даёт, но зеркалить ему нечего; кабинет — наоборот.
+    runner = CliRunner()
+    printed = runner.invoke(main_module.cli, ["mirror", "grants", "--role", "avromed_monitor"])
+    assert printed.exit_code == 0 and printed.output.startswith("BEGIN;")
+    refused = runner.invoke(main_module.cli, ["mirror", "sync"])
+    assert refused.exit_code != 0 and "collects its own catalogue" in refused.output
+    monkeypatch.setattr(site_profile, "PROFILE", site_profile.AVROMED)
+    own = runner.invoke(main_module.cli, ["mirror", "grants", "--role", "avromed_monitor"])
+    assert own.exit_code != 0 and "owns the catalogue" in own.output
+
+
 # ─── Где дешевле, где дороже ────────────────────────────────────────────────
 
 

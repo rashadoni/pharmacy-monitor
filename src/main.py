@@ -5028,8 +5028,6 @@ _MIRRORED_COMMANDS = frozenset(
 @cli.group("mirror")
 def mirror_group() -> None:
     """Каталог из базы другого экземпляра (src/mirror.py, docs/AVROMED.md)."""
-    if not site_profile.is_mirrored():
-        raise click.ClickException("this instance collects its own catalogue")
 
 
 @mirror_group.command("sync")
@@ -5038,6 +5036,8 @@ def mirror_sync(force: bool) -> None:
     """Подтянуть каталог, пары и цены; пересчитать сигналы и рекомендации."""
     from src import mirror
 
+    if not site_profile.is_mirrored():
+        raise click.ClickException("this instance collects its own catalogue")
     source_url = os.environ.get(mirror.SOURCE_ENV, "").strip()
     target_url = os.environ.get("DATABASE_URL", "").strip()
     if not source_url or not target_url:
@@ -5064,14 +5064,22 @@ def mirror_sync(force: bool) -> None:
 
 
 @mirror_group.command("grants")
-@click.option("--role", required=True, help="Роль PostgreSQL этого экземпляра.")
-def mirror_grants(role: str) -> None:
-    """Напечатать SQL прав роли в базе-источнике (исполняет её владелец)."""
+@click.option("--role", required=True, help="Роль PostgreSQL экземпляра с зеркалом.")
+@click.option("--apply", "apply_", is_flag=True, help="Исполнить, а не напечатать.")
+def mirror_grants(role: str, apply_: bool) -> None:
+    """Права роли в базе-источнике; запускает экземпляр, чей это каталог."""
     from src import mirror
 
+    if site_profile.is_mirrored():
+        raise click.ClickException("grants are given by the instance that owns the catalogue")
     try:
-        click.echo(mirror.grants_sql(role), nl=False)
-    except ValueError as exc:
+        sql = mirror.grants_sql(role)
+        if not apply_:
+            click.echo(sql, nl=False)
+            return
+        mirror.apply_grants(os.environ.get("DATABASE_URL", "").strip(), role)
+        click.echo(f"granted: {role} reads the catalogue columns only")
+    except (mirror.MirrorError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
 
 

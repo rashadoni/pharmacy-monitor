@@ -174,14 +174,22 @@ class MirrorResult:
 def grants_sql(role: str) -> str:
     """Права роли экземпляра в базе-источнике: чтение колонок белого списка.
 
-    Исполняет владелец базы-источника (``mirror grants`` печатает, ставит
-    install.sh). Сначала всё отзывается: колонка, ушедшая из списка, не должна
-    остаться доступной.
+    Исполняет владелец таблиц источника (``mirror grants --apply`` в его
+    окружении, зовёт infra/avromed/sync.sh). Сначала всё отзывается: колонка или
+    таблица, ушедшая из списка, не должна остаться доступной. Отзывается у
+    таблиц самого владельца: на чужих (ручные копии, заведённые postgres)
+    команда упала бы, а прав на них он и не выдавал.
     """
     if not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", role):
         raise ValueError("role must be a plain lowercase identifier")
     lines = [
-        f'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM "{role}";',
+        "DO $$ DECLARE item record; BEGIN",
+        "  FOR item IN SELECT tablename FROM pg_tables",
+        "      WHERE schemaname = 'public' AND tableowner = current_user LOOP",
+        f"""    EXECUTE 'REVOKE ALL ON public.' || quote_ident(item.tablename)
+      || ' FROM "{role}"';""",
+        "  END LOOP;",
+        "END $$;",
         f'GRANT USAGE ON SCHEMA public TO "{role}";',
     ]
     for table in TABLES:
@@ -194,6 +202,23 @@ def _engine(url: str):
     if not url.startswith("postgresql"):
         raise MirrorError("the mirror works between PostgreSQL databases only")
     return storage.create_engine_hiding_statement_data(url, future=True, poolclass=NullPool)
+
+
+def apply_grants(url: str, role: str) -> None:
+    """Исполнить `grants_sql` в базе-источнике от имени владельца её таблиц."""
+    if not url:
+        raise MirrorError("DATABASE_URL must be set")
+    sql = grants_sql(role)
+    engine = _engine(url)
+    try:
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+            if not connection.scalar(
+                text("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :role)"), {"role": role}
+            ):
+                raise MirrorError(f"role {role} does not exist")
+            connection.exec_driver_sql(sql)
+    finally:
+        engine.dispose()
 
 
 @contextmanager
