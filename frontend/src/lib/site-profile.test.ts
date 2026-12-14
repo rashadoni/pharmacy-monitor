@@ -67,6 +67,19 @@ describe("кабинет Avromed", () => {
     expect(siteDomain("aloe", AVROMED)).toBe("aloe.az");
     expect(AVROMED.catalogReadOnly).toBe(true);
     expect(AVROMED.woltOwnVenue).toBe(true);
+    // Писем кабинет не шлёт: их настроек в нём нет; у остальных — есть.
+    expect([PHARMACY, ELECTRONICS, AVROMED].map((profile) => profile.letters)).toEqual([true, true, false]);
+  });
+
+  it("у заголовков со своей темой нет значка-эмодзи, слова целы", () => {
+    const titles = { a: "📊 Сравнение", b: "⚙️ Настройки", c: "5 сайтов", d: "▲ дороже" };
+    expect(messagesForProfile(titles, AVROMED)).toEqual({
+      a: "Сравнение",
+      b: "Настройки",
+      c: "5 сайтов",
+      d: "▲ дороже",
+    });
+    expect(messagesForProfile({ a: "📊 Сравнение" }, ELECTRONICS)).toEqual({ a: "📊 Сравнение" });
     expect(AVROMED.viewerSelectable).toBe(false);
   });
 

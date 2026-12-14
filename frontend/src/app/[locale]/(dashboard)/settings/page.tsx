@@ -58,7 +58,7 @@ export default function SettingsPage() {
         </Section>
       )}
 
-      <NotificationsSection email={meQ.data?.email} />
+      {PROFILE.letters && <NotificationsSection email={meQ.data?.email} />}
 
       <ChangePasswordSection />
 

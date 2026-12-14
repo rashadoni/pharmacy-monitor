@@ -43,7 +43,7 @@ export default async function DashboardLayout({
         <TopBar />
         <main id="main-content" className="pb-20 lg:pb-0" tabIndex={-1}>
           <div className="mx-auto w-full max-w-[1400px] px-4 py-6 md:px-8 md:py-8">
-            <NotificationsBanner />
+            {PROFILE.letters && <NotificationsBanner />}
             {children}
           </div>
         </main>
@@ -59,7 +59,7 @@ export default async function DashboardLayout({
       <MobileHeader />
       <main id="main-content" className="min-w-0 flex-1 pb-16 pt-14 md:pb-0 md:pt-0" tabIndex={-1}>
         <div className="container py-4 md:py-8">
-          <NotificationsBanner />
+          {PROFILE.letters && <NotificationsBanner />}
           {children}
         </div>
       </main>

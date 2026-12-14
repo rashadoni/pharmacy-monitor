@@ -324,3 +324,35 @@ def test_position_endpoint_needs_a_login_and_a_pharmacy_instance(monkeypatch):
         site_profile, "PROFILE", SimpleNamespace(kind="electronics", mirror_of=None)
     )
     assert site_profile.is_pharmacy() is False
+
+
+def test_the_medicines_of_the_client_stay_in_the_category_comparison(tmp_path):
+    # «Лекарства» aloe.az — слишком широкий раздел, чтобы показывать его рядом с
+    # разделами чужого сайта, но у Avromed это и есть каталог.
+    seen = _in_avromed(
+        """
+import json, os
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from src import analytics, storage
+engine = create_engine(os.environ["DATABASE_URL"])
+storage.Base.metadata.create_all(engine)
+with Session(engine) as s:
+    run = storage.Run(status="ok")
+    match = storage.Match(canonical_name="Nurofen", confidence=1.0)
+    s.add_all([run, match]); s.flush()
+    for site, price in (("aloe", 10), ("pharmonline", 8)):
+        item = storage.Product(site=site, external_id="1", url="u" + site, name="Nurofen",
+                               name_normalized="nurofen", canonical_id=match.id,
+                               category="dermanlar" if site == "aloe" else "agrikesiciler")
+        s.add(item); s.flush()
+        s.add(storage.PriceSnapshot(run_id=run.id, product_id=item.id, price=price))
+    s.commit()
+    def keys(site):
+        return [row.category for row in
+                analytics.category_comparison(s, client_site=site, canonical=True)]
+    print("RESULT=" + json.dumps({"own": keys("aloe")}))
+""",
+        tmp_path,
+    )
+    assert seen["own"] == ["dermanlar"]

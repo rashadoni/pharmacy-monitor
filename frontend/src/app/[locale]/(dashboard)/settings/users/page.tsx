@@ -21,6 +21,7 @@ import {
   passwordProblemInResponse,
   type PasswordProblem,
 } from "@/lib/password-rule";
+import { PROFILE } from "@/lib/site-profile";
 import { formatTime } from "@/lib/utils";
 
 const SEVERITIES = ["off", "info", "warning", "critical"] as const;
@@ -89,7 +90,7 @@ export default function UsersPage() {
 
       {isAdmin && (
         <>
-          <DigestScheduleNote status={statusQ.data?.digests} />
+          {PROFILE.letters && <DigestScheduleNote status={statusQ.data?.digests} />}
           <AddUserForm
             dailyEnabled={dailyEnabled}
             weeklyEnabled={weeklyEnabled}
@@ -224,10 +225,12 @@ function AddUserForm({
           <span className="text-xs font-medium block mb-1">{t("col_role")}</span>
           <RoleSelect value={role} onChange={setRole} />
         </label>
-        <div className="flex items-end gap-4 pb-1">
-          <Toggle label={t("daily_digest")} checked={daily} disabled={!dailyEnabled} onChange={setDaily} />
-          <Toggle label={t("weekly_digest")} checked={weekly} disabled={!weeklyEnabled} onChange={setWeekly} />
-        </div>
+        {PROFILE.letters && (
+          <div className="flex items-end gap-4 pb-1">
+            <Toggle label={t("daily_digest")} checked={daily} disabled={!dailyEnabled} onChange={setDaily} />
+            <Toggle label={t("weekly_digest")} checked={weekly} disabled={!weeklyEnabled} onChange={setWeekly} />
+          </div>
+        )}
       </div>
       <div className="mt-3 flex items-center gap-3">
         <button
@@ -352,28 +355,34 @@ function UserCard({
           />
           {isSelf && <span className="text-[11px] text-muted-foreground">{t("cant_demote_self")}</span>}
         </label>
-        <label className="block">
-          <span className="text-xs font-medium block mb-1">{t("col_severity")}</span>
-          <SeveritySelect
-            value={(u.email_severity_min ?? "warning") as Sev}
-            onChange={(email_severity_min) => onUpdate({ email_severity_min })}
-          />
-        </label>
+        {PROFILE.letters && (
+          <label className="block">
+            <span className="text-xs font-medium block mb-1">{t("col_severity")}</span>
+            <SeveritySelect
+              value={(u.email_severity_min ?? "warning") as Sev}
+              onChange={(email_severity_min) => onUpdate({ email_severity_min })}
+            />
+          </label>
+        )}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-border">
-        <Toggle
-          label={t("daily_digest")}
-          checked={u.daily_digest}
-          disabled={!dailyEnabled}
-          onChange={(daily_digest) => onUpdate({ daily_digest })}
-        />
-        <Toggle
-          label={t("weekly_digest")}
-          checked={u.weekly_digest}
-          disabled={!weeklyEnabled}
-          onChange={(weekly_digest) => onUpdate({ weekly_digest })}
-        />
+        {PROFILE.letters && (
+          <>
+            <Toggle
+              label={t("daily_digest")}
+              checked={u.daily_digest}
+              disabled={!dailyEnabled}
+              onChange={(daily_digest) => onUpdate({ daily_digest })}
+            />
+            <Toggle
+              label={t("weekly_digest")}
+              checked={u.weekly_digest}
+              disabled={!weeklyEnabled}
+              onChange={(weekly_digest) => onUpdate({ weekly_digest })}
+            />
+          </>
+        )}
         <Toggle
           label={t("active")}
           checked={u.is_active}

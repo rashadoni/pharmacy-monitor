@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { PROFILE } from "./site-profile";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -8,7 +9,7 @@ export function cn(...inputs: ClassValue[]) {
 /** AZN-formatted price. Returns "—" if null/0. */
 export function formatPrice(value: number | null | undefined, locale: string): string {
   if (value == null || value === 0) return "—";
-  return new Intl.NumberFormat(intlLocale(locale), {
+  return new Intl.NumberFormat(numberLocale(locale), {
     style: "currency",
     currency: "AZN",
     minimumFractionDigits: 2,
@@ -29,8 +30,18 @@ export function intlLocale(locale: string): string {
   return "ru-RU";
 }
 
+/**
+ * Chromium не знает числового формата az и пишет по-английски: «AZN 43.26».
+ * Запись чисел в az та же, что в ru, поэтому кабинет берёт её.
+ */
+function numberLocale(locale: string): string {
+  const full = intlLocale(locale);
+  if (!PROFILE.theme || Intl.NumberFormat.supportedLocalesOf(full).length > 0) return full;
+  return "ru-RU";
+}
+
 export function formatNumber(value: number, locale: string): string {
-  return new Intl.NumberFormat(intlLocale(locale)).format(value);
+  return new Intl.NumberFormat(numberLocale(locale)).format(value);
 }
 
 export function formatClock(value: Date, locale: string): string {

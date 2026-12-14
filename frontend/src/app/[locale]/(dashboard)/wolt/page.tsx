@@ -119,7 +119,7 @@ export default function WoltPage() {
           type="button"
           onClick={() => void handleExport()}
           disabled={exporting || !data}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border px-3 text-sm hover:bg-secondary disabled:opacity-50 sm:ml-auto md:min-h-9"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-sm hover:bg-secondary disabled:opacity-50 sm:ml-auto md:min-h-9"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
           {exporting ? t("exporting") : t("export")}
@@ -262,7 +262,7 @@ function Summary({ data }: { data: WoltComparison }) {
     <section className="space-y-2">
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tiles.map((tile) => (
-          <div key={tile.label} className="rounded-md border border-border p-3">
+          <div key={tile.label} className="rounded-md border border-border bg-card p-3">
             <dt className="text-xs text-muted-foreground">{tile.label}</dt>
             <dd className="mt-1 text-2xl font-semibold tabular-nums">{n(tile.value)}</dd>
           </div>
@@ -307,7 +307,7 @@ function rowKey(row: WoltRow): string {
 function VenueCard({ venue, locale }: { venue: WoltVenue; locale: string }) {
   const t = useTranslations("wolt");
   return (
-    <div className={cn("rounded-md border p-3", venue.is_owner ? "border-primary bg-primary/5" : "border-border")}>
+    <div className={cn("rounded-md border p-3", venue.is_owner ? "border-primary bg-primary/5" : "border-border bg-card")}>
       {venue.is_owner && <div className="mb-1 text-xs font-medium text-primary">{t(PROFILE.woltOwnVenue ? "owner_badge_venue" : "owner_badge")}</div>}
       <a
         href={venue.url}

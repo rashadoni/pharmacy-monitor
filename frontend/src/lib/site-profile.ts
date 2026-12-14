@@ -42,6 +42,8 @@ export type SiteProfile = {
    * их здесь нельзя, сервер отвечает отказом — кнопок правки на страницах нет.
    */
   catalogReadOnly: boolean;
+  /** Экземпляр шлёт письма и алерты: без них настройки рассылки ничего не делают. */
+  letters: boolean;
   /** Можно ли в настройках выбрать, чьими глазами показывать цены. */
   viewerSelectable: boolean;
   /**
@@ -69,6 +71,7 @@ export const PHARMACY: SiteProfile = {
   wolt: true,
   woltOwnVenue: false,
   catalogReadOnly: false,
+  letters: true,
   viewerSelectable: false,
   theme: null,
 };
@@ -90,6 +93,7 @@ export const ELECTRONICS: SiteProfile = {
   wolt: false,
   woltOwnVenue: false,
   catalogReadOnly: false,
+  letters: true,
   viewerSelectable: true,
   theme: null,
 };
@@ -108,6 +112,7 @@ export const AVROMED: SiteProfile = {
   wolt: true,
   woltOwnVenue: true,
   catalogReadOnly: true,
+  letters: false,
   viewerSelectable: false,
   theme: "avromed",
 };
@@ -199,12 +204,17 @@ export function messagesForProfile<T>(
 
   const rewrite = (value: string | Messages): string | Messages => {
     if (typeof value === "string") {
-      return value.replace(names, (found) => lowered.get(found.toLowerCase()) ?? found);
+      const named = value.replace(names, (found) => lowered.get(found.toLowerCase()) ?? found);
+      // Значок-эмодзи в начале заголовка — приём аптечного интерфейса; у кабинета
+      // со своей темой знаки рисованные или их нет вовсе.
+      return profile.theme ? named.replace(LEADING_EMOJI, "") : named;
     }
     return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, rewrite(inner)]));
   };
   return rewrite(messages as unknown as Messages) as unknown as T;
 }
+
+const LEADING_EMOJI = /^\p{Extended_Pictographic}\uFE0F?\s+/u;
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -14,7 +14,7 @@ import {
 import { formatPrice } from "@/lib/utils";
 import { MetricStrip } from "@/components/metric-strip";
 import { TableSkeleton } from "@/components/skeleton";
-import { siteTitle } from "@/lib/site-profile";
+import { PROFILE, siteTitle } from "@/lib/site-profile";
 import { useViewerSite, useViewerSites } from "@/lib/viewer-site";
 
 // Конкуренты показываем отдельными колонками. «Свой» сайт — выбранный в
@@ -307,9 +307,11 @@ export default function CategoryComparisonPage() {
                   <th className="px-3 py-2 text-right font-medium">
                     {t("catalog_comparable_skus")}
                   </th>
-                  <th className="px-3 py-2 text-right font-medium">
-                    {t("manual_action")}
-                  </th>
+                  {!PROFILE.catalogReadOnly && (
+                    <th className="px-3 py-2 text-right font-medium">
+                      {t("manual_action")}
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -323,19 +325,21 @@ export default function CategoryComparisonPage() {
                       <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">
                         {row.comparable_skus}
                       </td>
-                      <td className="px-3 py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedCategory((current) =>
-                              current === row.category ? null : row.category,
-                            )
-                          }
-                          className="rounded-md border border-input px-2 py-1 text-xs hover:bg-muted"
-                        >
-                          {t("manual_add_product")}
-                        </button>
-                      </td>
+                      {!PROFILE.catalogReadOnly && (
+                        <td className="px-3 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedCategory((current) =>
+                                current === row.category ? null : row.category,
+                              )
+                            }
+                            className="rounded-md border border-input px-2 py-1 text-xs hover:bg-muted"
+                          >
+                            {t("manual_add_product")}
+                          </button>
+                        </td>
+                      )}
                     </tr>
                     {expandedCategory === row.category && (
                       <tr className="border-t border-border">
@@ -444,9 +448,11 @@ export default function CategoryComparisonPage() {
                   onClick={() => toggleSort("cheaper")}
                   align="right"
                 />
-                <th className="px-3 py-2 text-right font-medium">
-                  {t("manual_action")}
-                </th>
+                {!PROFILE.catalogReadOnly && (
+                  <th className="px-3 py-2 text-right font-medium">
+                    {t("manual_action")}
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -486,20 +492,22 @@ export default function CategoryComparisonPage() {
                     <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">
                       {row.cheaper_pct.toFixed(0)}%
                     </td>
-                    <td className="px-3 py-2 text-right">
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setExpandedCategory((current) =>
-                            current === row.category ? null : row.category,
-                          );
-                        }}
-                        className="rounded-md border border-input px-2 py-1 text-xs hover:bg-muted"
-                      >
-                        {t("manual_add_product")}
-                      </button>
-                    </td>
+                    {!PROFILE.catalogReadOnly && (
+                      <td className="px-3 py-2 text-right">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setExpandedCategory((current) =>
+                              current === row.category ? null : row.category,
+                            );
+                          }}
+                          className="rounded-md border border-input px-2 py-1 text-xs hover:bg-muted"
+                        >
+                          {t("manual_add_product")}
+                        </button>
+                      </td>
+                    )}
                   </tr>
                   {expandedCategory === row.category && (
                     <tr key={`${row.category}-assign`} className="border-t border-border">
