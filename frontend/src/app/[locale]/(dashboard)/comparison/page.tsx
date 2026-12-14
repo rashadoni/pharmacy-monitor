@@ -33,7 +33,7 @@ import { Sparkline } from "@/components/sparkline";
 import { TableSkeleton } from "@/components/skeleton";
 import { OthersSection } from "./others-section";
 import { MIN_SEARCH_CHARS, SearchBox } from "./search-box";
-import { IS_PHARMACY, siteTitle } from "@/lib/site-profile";
+import { IS_PHARMACY, PROFILE, siteTitle } from "@/lib/site-profile";
 import { useViewerSite, useViewerSites } from "@/lib/viewer-site";
 import { SITES, type SiteName } from "./sites";
 
@@ -490,7 +490,7 @@ export default function ComparisonPage() {
         </div>
       )}
 
-      {category && <CategoryProductAssigner categoryKey={category} />}
+      {category && !PROFILE.catalogReadOnly && <CategoryProductAssigner categoryKey={category} />}
 
       {/* Status */}
       {(isLoading || isFetching) && (
@@ -576,7 +576,7 @@ export default function ComparisonPage() {
                   align="right"
                 />
                 <th className="px-3 py-2 w-10"></th>
-                <th className="px-3 py-2 w-10"></th>
+                {!PROFILE.catalogReadOnly && <th className="px-3 py-2 w-10"></th>}
               </tr>
             </thead>
             <tbody>
@@ -756,7 +756,7 @@ function PriceCell({ row, site }: { row: ComparisonRow; site: string }) {
         </span>
       )}
       {/* Страна — аптечное правило идентичности товара; у электроники её нет. */}
-      {IS_PHARMACY && (
+      {PROFILE.drugCountry && (
         <span
           className={`mt-0.5 rounded-sm border px-1 py-px text-[9px] font-medium leading-none no-underline ${
             p.country_resolution_status === "resolved" && p.country_code
@@ -809,7 +809,13 @@ function ComparisonRowDesktop({
         <td className="px-3 py-2 max-w-md truncate">
           <span className="inline-flex items-center gap-1">
             {row.name}
-            {row.needs_review && (
+            {/* Зеркалу пару не поправить — вместо кнопки правки только пометка. */}
+            {row.needs_review && PROFILE.catalogReadOnly && (
+              <span className="text-xs text-warning">
+                {t("needs_review_tooltip")}
+              </span>
+            )}
+            {row.needs_review && !PROFILE.catalogReadOnly && (
               <button
                 onClick={onToggleExpand}
                 className="text-amber-500 text-xs leading-none inline-flex items-center gap-0.5 rounded hover:text-amber-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -861,23 +867,25 @@ function ComparisonRowDesktop({
             )}
           </button>
         </td>
-        <td className="px-3 py-2">
-          <button
-            onClick={() => onReject(row)}
-            title={t("reject_tooltip")}
-            aria-label={t("reject_tooltip")}
-            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-destructive rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            data-testid={`reject-${row.canonical_id}`}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </td>
+        {!PROFILE.catalogReadOnly && (
+          <td className="px-3 py-2">
+            <button
+              onClick={() => onReject(row)}
+              title={t("reject_tooltip")}
+              aria-label={t("reject_tooltip")}
+              className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-destructive rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              data-testid={`reject-${row.canonical_id}`}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </td>
+        )}
       </tr>
       {expanded && (
         <tr className="bg-muted/20 border-t border-border">
           <td colSpan={sites.length + 3} className="px-3 py-3">
             <TrendPanel row={row} />
-            <RelinkPanel row={row} />
+            {!PROFILE.catalogReadOnly && <RelinkPanel row={row} />}
           </td>
         </tr>
       )}
@@ -896,14 +904,16 @@ function ComparisonCard({
   const viewerSites = useViewerSites();
   return (
     <div className="rounded-lg border border-border bg-card p-3 relative">
-      <button
-        onClick={() => onReject(row)}
-        className="absolute top-2 right-2 text-muted-foreground hover:text-destructive p-1"
-        title={t("reject_tooltip")}
-        data-testid={`reject-mobile-${row.canonical_id}`}
-      >
-        <X className="h-4 w-4" />
-      </button>
+      {!PROFILE.catalogReadOnly && (
+        <button
+          onClick={() => onReject(row)}
+          className="absolute top-2 right-2 text-muted-foreground hover:text-destructive p-1"
+          title={t("reject_tooltip")}
+          data-testid={`reject-mobile-${row.canonical_id}`}
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
       <div className="font-medium text-sm pr-8 inline-flex items-center gap-1 flex-wrap">
         {row.name}
         {row.needs_review && (

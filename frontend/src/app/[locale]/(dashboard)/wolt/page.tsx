@@ -12,6 +12,7 @@ import {
   type WoltRow,
   type WoltVenue,
 } from "@/lib/api";
+import { PROFILE } from "@/lib/site-profile";
 import { cn, formatPrice, formatRelative } from "@/lib/utils";
 
 // Строк бывает ~1 400 — рисуем частями.
@@ -74,7 +75,7 @@ export default function WoltPage() {
         </h1>
         {data && (
           <p className="mt-1 text-sm text-muted-foreground">
-            {t("schedule", { time: data.daily_sync_baku })}
+            {t(PROFILE.woltOwnVenue ? "schedule_own" : "schedule", { time: data.daily_sync_baku })}
           </p>
         )}
       </header>
@@ -242,8 +243,9 @@ function Summary({ data }: { data: WoltComparison }) {
   const locale = useLocale();
   const n = (value: number) => value.toLocaleString(locale === "en" ? "en-GB" : "ru-RU");
   // Найдено на Wolt: каталог владельца — его сайт, он в этой плитке не нужен.
+  // Если у клиента на Wolt своя аптека, её товары — такие же, как у остальных.
   const found = data.venues
-    .filter((venue) => !venue.is_owner)
+    .filter((venue) => PROFILE.woltOwnVenue || !venue.is_owner)
     .reduce((sum, venue) => sum + venue.items, 0);
   const titles = Object.fromEntries(data.venues.map((venue) => [venue.venue, venue.title]));
   // Сервер ставит владельца первым в паре (`a`), если он в ней есть.
@@ -306,7 +308,7 @@ function VenueCard({ venue, locale }: { venue: WoltVenue; locale: string }) {
   const t = useTranslations("wolt");
   return (
     <div className={cn("rounded-md border p-3", venue.is_owner ? "border-primary bg-primary/5" : "border-border")}>
-      {venue.is_owner && <div className="mb-1 text-xs font-medium text-primary">{t("owner_badge")}</div>}
+      {venue.is_owner && <div className="mb-1 text-xs font-medium text-primary">{t(PROFILE.woltOwnVenue ? "owner_badge_venue" : "owner_badge")}</div>}
       <a
         href={venue.url}
         target="_blank"

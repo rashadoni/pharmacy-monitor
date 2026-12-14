@@ -2,6 +2,17 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Шрифт кабинета Avromed. Браузер скачивает его, только когда страница им
+   набрана, поэтому экземпляры с общим видом за него не платят. Файл — в src, а
+   не в public: так он попадает в .next/static, который сервер и раздаёт. */
+@font-face {
+  font-family: "Commissioner";
+  src: url("./fonts/commissioner.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   :root {
     color-scheme: light;
@@ -55,6 +66,53 @@
     --border: 240 4% 16%;
     --input: 240 4% 16%;
     --ring: 217 91% 60%;
+  }
+
+  /* Кабинет Avromed (docs/AVROMED.md): синий с логотипа, холодный бумажный фон,
+     прямые углы. Красный и зелёный — только про цену: дороже или дешевле. */
+  [data-theme="avromed"] {
+    color-scheme: light;
+    --font-sans: "Commissioner", ui-sans-serif;
+    --background: 232 32% 96%;
+    --foreground: 236 42% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: 236 42% 14%;
+    --primary: 237 51% 34%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 234 34% 92%;
+    --secondary-foreground: 237 45% 24%;
+    --muted: 234 34% 93%;
+    --muted-foreground: 234 15% 39%;
+    --accent: 234 34% 92%;
+    --accent-foreground: 237 45% 24%;
+    --destructive: 347 76% 39%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 160 84% 24%;
+    --success-foreground: 0 0% 100%;
+    --warning: 32 90% 33%;
+    --warning-foreground: 0 0% 100%;
+    --border: 233 24% 84%;
+    --input: 233 20% 70%;
+    --ring: 237 60% 52%;
+    --radius: 2px;
+    accent-color: hsl(var(--primary));
+    caret-color: hsl(var(--primary));
+    scrollbar-color: hsl(234 20% 70%) transparent;
+  }
+  [data-theme="avromed"] ::selection {
+    background: hsl(237 70% 88%);
+    color: hsl(236 42% 14%);
+  }
+  [data-theme="avromed"] :is(h1, h2, h3) {
+    text-wrap: balance;
+  }
+  /* Таблицы и карточки общих страниц стоят прямо на фоне: здесь он цветной. */
+  [data-theme="avromed"] main :is(table, input, select) {
+    background-color: hsl(var(--card));
+  }
+  /* Мелкая жёлтая подпись на белом не читается: тон темнее, палитры кабинета. */
+  [data-theme="avromed"] .text-amber-600 {
+    color: hsl(var(--warning));
   }
 
   * {

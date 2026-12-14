@@ -14,7 +14,8 @@
 объявлены константами модулей. Сменить профиль у запущенного процесса нельзя;
 тесты другого профиля запускают отдельный процесс.
 
-Подробности о втором профиле — ``docs/ELECTRONICS.md``.
+Подробности о втором профиле — ``docs/ELECTRONICS.md``, о третьем (Avromed,
+те же аптечные сайты глазами другого клиента) — ``docs/AVROMED.md``.
 """
 
 from __future__ import annotations
@@ -41,6 +42,18 @@ class SiteProfile:
     # Сайты, чей каталог приходит файлом, а не сборщиком по расписанию: `run`
     # и `scrape` без `--site` их не собирают.
     imported_sites: tuple[str, ...] = field(default=())
+    # Чем торгуют сайты: от этого зависят сборщики, правила сопоставления и
+    # раздел Wolt. Экземпляров одного рода бывает несколько.
+    kind: str = "pharmacy"
+    # Каталог приходит зеркалом из базы другого экземпляра (src/mirror.py):
+    # сам экземпляр сайты не собирает и собранное не правит.
+    mirror_of: str | None = None
+    # Чьё заведение Wolt — «своё» (src/wolt.py). None — своего на Wolt нет, и
+    # первой колонкой стоит сайт клиента.
+    wolt_own_venue: str | None = None
+    # Название продукта в письмах и на странице ссылки для входа. В интерфейсе —
+    # своё поле, frontend/src/lib/site-profile.ts.
+    app_name: str = "Pharmacy Monitor"
 
     @property
     def competitor_sites(self) -> tuple[str, ...]:
@@ -59,6 +72,8 @@ class SiteProfile:
         for listed in (*self.intraday_sites, *self.imported_sites):
             if listed not in self.sites:
                 raise ValueError(f"profile {self.name}: {listed} is not among its sites")
+        if self.mirror_of == self.name:
+            raise ValueError(f"profile {self.name}: cannot mirror itself")
 
 
 PHARMACY = SiteProfile(
@@ -87,9 +102,26 @@ ELECTRONICS = SiteProfile(
     },
     cadence_hours={"kontakt": 24 * 14, "irshad": 24, "bakuelectronics": 24},
     imported_sites=("kontakt",),
+    kind="electronics",
 )
 
-PROFILES: dict[str, SiteProfile] = {profile.name: profile for profile in (PHARMACY, ELECTRONICS)}
+# Кабинет Avromed (партнёр Biznesdoktor): те же три сайта, но «свой» — aloe.az,
+# а на Wolt — Buta Aptek. Сайты он сам не собирает: каталог, пары и цены
+# зеркалятся из аптечной базы (src/mirror.py), поэтому ритм — аптечный.
+AVROMED = SiteProfile(
+    name="avromed",
+    sites=("aloe", "pharmonline", "aptekonline"),
+    client_site="aloe",
+    titles={"aloe": "Avromed", "pharmonline": "Pharmonline", "aptekonline": "Aptekonline"},
+    cadence_hours=dict(PHARMACY.cadence_hours),
+    mirror_of=PHARMACY.name,
+    wolt_own_venue="aptek5",
+    app_name="Avromed Price Monitor",
+)
+
+PROFILES: dict[str, SiteProfile] = {
+    profile.name: profile for profile in (PHARMACY, ELECTRONICS, AVROMED)
+}
 
 
 def profile_from_environment(environ: dict[str, str] | None = None) -> SiteProfile:
@@ -115,12 +147,19 @@ SITES: tuple[str, ...] = PROFILE.sites
 CLIENT_SITE: str = PROFILE.client_site
 COMPETITOR_SITES: tuple[str, ...] = PROFILE.competitor_sites
 SITE_TITLES: dict[str, str] = dict(PROFILE.titles)
+APP_NAME: str = PROFILE.app_name
 INTRADAY_SITES: tuple[str, ...] = PROFILE.intraday_sites
 IMPORTED_SITES: tuple[str, ...] = PROFILE.imported_sites
 
 
 def is_pharmacy() -> bool:
-    return PROFILE.name == PHARMACY.name
+    """Сайты экземпляра — аптечные (профилей таких несколько, см. `kind`)."""
+    return PROFILE.kind == PHARMACY.kind
+
+
+def is_mirrored() -> bool:
+    """Каталог приходит зеркалом: сборы и правки каталога экземпляру закрыты."""
+    return PROFILE.mirror_of is not None
 
 
 def viewer_sites(client_site: str | None = None) -> tuple[str, ...]:

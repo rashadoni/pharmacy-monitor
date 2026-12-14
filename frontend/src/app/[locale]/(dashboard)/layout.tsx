@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { SideNav, BottomNav, MobileHeader } from "@/components/nav";
+import { TopBar, TopBarBottomNav } from "@/components/top-bar";
 import { NotificationsBanner } from "@/components/notifications-banner";
 import { getTranslations } from "next-intl/server";
+import { PROFILE } from "@/lib/site-profile";
 
 /**
  * Protected layout: requires JWT cookie (`pm_session`). If absent → redirect to /login.
@@ -24,14 +26,35 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
+  const skipLink = (
+    <a
+      href="#main-content"
+      className="sr-only fixed left-3 top-3 z-[100] rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only"
+    >
+      {t("skip_to_content")}
+    </a>
+  );
+
+  // Экземпляр со своим видом: меню — верхней панелью во всю ширину.
+  if (PROFILE.theme === "avromed") {
+    return (
+      <div className="min-h-screen">
+        {skipLink}
+        <TopBar />
+        <main id="main-content" className="pb-20 lg:pb-0" tabIndex={-1}>
+          <div className="mx-auto w-full max-w-[1400px] px-4 py-6 md:px-8 md:py-8">
+            <NotificationsBanner />
+            {children}
+          </div>
+        </main>
+        <TopBarBottomNav />
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen">
-      <a
-        href="#main-content"
-        className="sr-only fixed left-3 top-3 z-[100] rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only"
-      >
-        {t("skip_to_content")}
-      </a>
+      {skipLink}
       <SideNav />
       <MobileHeader />
       <main id="main-content" className="min-w-0 flex-1 pb-16 pt-14 md:pb-0 md:pt-0" tabIndex={-1}>

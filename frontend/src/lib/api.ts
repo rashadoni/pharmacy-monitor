@@ -1040,6 +1040,35 @@ export type WoltPair = {
   b_cheaper: number;
 };
 
+/** Главная кабинета: счёт против каждого конкурента и товары, где он дешевле. */
+export type RivalPosition = {
+  key: string;
+  title: string;
+  common: number;
+  own_cheaper: number;
+  same_price: number;
+  own_dearer: number;
+};
+
+export type BeatenRow = {
+  id: number | null;
+  name: string;
+  own_price: number;
+  rival: string;
+  rival_price: number;
+  gap_pct: number;
+  own_url: string | null;
+  rival_url: string | null;
+};
+
+export type PositionSide = {
+  own: string;
+  own_title: string;
+  rivals: RivalPosition[];
+  beaten: BeatenRow[];
+  updated_at?: string | null;
+};
+
 export type WoltComparison = {
   venues: WoltVenue[];
   rows: WoltRow[];
@@ -1382,6 +1411,8 @@ export const api = {
   },
   forecastMovers: () =>
     request<ForecastMover[]>("/api/v1/dash/forecast/movers"),
+  position: () =>
+    request<{ sites: PositionSide; wolt: PositionSide }>("/api/v1/dash/position"),
   woltComparison: (search: string, onlyDiff: boolean) => {
     const q = new URLSearchParams();
     if (search.trim()) q.set("search", search.trim());

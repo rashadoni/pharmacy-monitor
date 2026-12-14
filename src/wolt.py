@@ -57,12 +57,17 @@ from src.normalize import (
 log = structlog.get_logger()
 
 # Заведения Wolt, которые сравниваются: слаг из адреса wolt.com → подпись.
-# Порядок — порядок колонок на странице.
-VENUES: dict[str, str] = {
+# Порядок — порядок колонок на странице; «своё» заведение экземпляра, если оно
+# у него есть (`SiteProfile.wolt_own_venue`), — первым.
+_ALL_VENUES: dict[str, str] = {
     "aptek5": "Buta Aptek — Kral",
     "aloe-aptek-ag-sheher": "Aloe Aptek — Ağ Şəhər",
     "kanon-tarqovaya": "Kanon Aptek — Torgovaya",
 }
+OWN_VENUE: str | None = site_profile.PROFILE.wolt_own_venue
+VENUES: dict[str, str] = (
+    {OWN_VENUE: _ALL_VENUES[OWN_VENUE], **_ALL_VENUES} if OWN_VENUE else dict(_ALL_VENUES)
+)
 
 API_BASE = "https://consumer-api.wolt.com/consumer-api/consumer-assortment/v1/venues/slug/"
 VENUE_PAGE = "https://wolt.com/az/aze/baku/venue/"
@@ -495,12 +500,19 @@ def group_items(
 # OWNER_FRESH_DAYS дней, без мёртвых ссылок, изолированных и архивных
 # карточек; наличие — как пишет сайт. Основной путь таблицы Wolt по-прежнему
 # не читает; зависимость односторонняя.
-OWNER = site_profile.CLIENT_SITE
-OWNER_TITLE = site_profile.SITE_TITLES[OWNER]
+#
+# У экземпляра, чей клиент сам стоит на Wolt (avromed — Buta Aptek), «своя»
+# колонка — это заведение Wolt, и колонки сайта нет: сравниваются цены одной
+# площадки. Владелец там — обычная аптека группы: его спорная строка прячет
+# группу так же, как у остальных.
+OWNER = OWN_VENUE or site_profile.CLIENT_SITE
+OWNER_TITLE = VENUES[OWN_VENUE] if OWN_VENUE else site_profile.SITE_TITLES[OWNER]
 OWNER_URL = "https://pharmonline.az"
 OWNER_FRESH_DAYS = 3
+# Колонка, которая пристёгивается к группе аптек, а не образует её.
+_SITE_COLUMN: frozenset[str] = frozenset() if OWN_VENUE else frozenset({OWNER})
 # Колонки страницы: владелец, потом аптеки Wolt.
-COLUMNS: tuple[str, ...] = (OWNER, *VENUES)
+COLUMNS: tuple[str, ...] = tuple(VENUES) if OWN_VENUE else (OWNER, *VENUES)
 
 
 def _owner_items(session: Session) -> tuple[list[storage.WoltItem], dict[str, str]]:
@@ -629,7 +641,7 @@ def _price_range(group: dict[str, storage.WoltItem]) -> tuple[float, float]:
 
 
 def _build_rows(session: Session) -> tuple[list[dict], dict[str, int], list[dict]]:
-    owner_items, owner_urls = _owner_items(session)
+    owner_items, owner_urls = ([], {}) if OWN_VENUE else _owner_items(session)
     wolt_items = list(
         session.scalars(
             select(storage.WoltItem).where(
@@ -647,12 +659,12 @@ def _build_rows(session: Session) -> tuple[list[dict], dict[str, int], list[dict
     }
     rows: list[dict] = []
     shown_groups: list[dict[str, storage.WoltItem]] = []
-    for group in group_items(owner_items + wolt_items, optional=frozenset({OWNER})):
+    for group in group_items(owner_items + wolt_items, optional=_SITE_COLUMN):
         low, high = _price_range(group)
-        if high > low * MAX_PRICE_RATIO and OWNER in group:
+        if high > low * MAX_PRICE_RATIO and _SITE_COLUMN & group.keys():
             # Цена владельца втрое от остальных — его карточка, скорее всего,
             # не тот товар; строку аптек Wolt она не прячет.
-            group = {venue: item for venue, item in group.items() if venue != OWNER}
+            group = {venue: item for venue, item in group.items() if venue not in _SITE_COLUMN}
             if len(group) < 2:
                 totals["suspicious"] += 1
                 continue
@@ -675,7 +687,7 @@ def _build_rows(session: Session) -> tuple[list[dict], dict[str, int], list[dict
                         "in_stock": item.in_stock,
                         "name": item.name,
                         "url": owner_urls[item.item_id]
-                        if venue == OWNER
+                        if venue in _SITE_COLUMN
                         else item_url(venue, item.item_id),
                     }
                     for venue, item in group.items()
@@ -739,8 +751,9 @@ def comparison(session: Session, *, search: str | None = None, only_diff: bool =
         and (not needle or needle in row["_search"])
     ]
     venues = venue_status(session)
-    # На карточке владельца — столько товаров, сколько пошло в сравнение.
-    venues[0]["items"] = totals["owner_items"]
+    if not OWN_VENUE:
+        # На карточке владельца — столько товаров, сколько пошло в сравнение.
+        venues[0]["items"] = totals["owner_items"]
     return {
         "venues": venues,
         "rows": shown,
@@ -771,7 +784,7 @@ def _owner_status(session: Session) -> dict:
 
 
 def venue_status(session: Session) -> list[dict]:
-    status = [_owner_status(session)]
+    status = [] if OWN_VENUE else [_owner_status(session)]
     for venue, title in VENUES.items():
         last = session.scalar(
             select(storage.WoltScrape)
@@ -797,7 +810,7 @@ def venue_status(session: Session) -> list[dict]:
                 "items": items or 0,
                 "last_status": last.status if last else None,
                 "last_ok_at": last_ok.isoformat() if last_ok else None,
-                "is_owner": False,
+                "is_owner": venue == OWN_VENUE,
             }
         )
     return status

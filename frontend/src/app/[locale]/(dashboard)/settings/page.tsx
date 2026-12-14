@@ -8,6 +8,7 @@ import { useState } from "react";
 import { api, type NotifPrefs } from "@/lib/api";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ViewerSitePicker } from "@/components/viewer-site-picker";
+import { PROFILE } from "@/lib/site-profile";
 import { VIEWER_SITE_SELECTABLE } from "@/lib/viewer-site";
 import { passwordProblem, type PasswordProblem } from "@/lib/password-rule";
 
@@ -61,7 +62,8 @@ export default function SettingsPage() {
 
       <ChangePasswordSection />
 
-      <IntegrationsStatusSection />
+      {/* Сборщиков у зеркала нет — показывать состояние их прокси незачем. */}
+      {!PROFILE.catalogReadOnly && <IntegrationsStatusSection />}
 
       {/* Phase 4.6 — link to pricing settings sub-page */}
       <Section title={t("pricing_section_title")} icon={DollarSign}>
@@ -310,7 +312,11 @@ function NotificationsSection({ email }: { email?: string }) {
             />
           </div>
 
-          <div className="pt-3 border-t border-border">
+          <div
+            className="pt-3 border-t border-border"
+            // Бот не заведён: подсказка «впишите токен на сервере» — не для клиента.
+            hidden={PROFILE.catalogReadOnly && !integrationsQ.data?.telegram}
+          >
             <div className="text-sm font-medium mb-1.5 flex items-center gap-1.5">
               <Send className="h-4 w-4" />
               {t("telegram")}

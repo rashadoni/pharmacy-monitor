@@ -28,6 +28,28 @@ export type SiteProfile = {
    * аптечным правилам. У другого профиля их нет в меню.
    */
   pharmacyPages: boolean;
+  /** Страна производства — часть товара: значок страны у цены. Правило аптек. */
+  drugCountry: boolean;
+  /** Раздел «Аптеки на Wolt». */
+  wolt: boolean;
+  /**
+   * На Wolt у клиента своя аптека: первая колонка раздела — она, а не цены его
+   * сайта (`wolt_own_venue` в src/site_profile.py).
+   */
+  woltOwnVenue: boolean;
+  /**
+   * Каталог и пары приходят зеркалом другого экземпляра (`mirror_of`): править
+   * их здесь нельзя, сервер отвечает отказом — кнопок правки на страницах нет.
+   */
+  catalogReadOnly: boolean;
+  /** Можно ли в настройках выбрать, чьими глазами показывать цены. */
+  viewerSelectable: boolean;
+  /**
+   * Свой вид экземпляра: палитра и шрифт — `[data-theme]` в globals.css, меню —
+   * верхней панелью, главная начинается с ответа «где мы дешевле, где дороже».
+   * Пусто — общий вид с боковым меню.
+   */
+  theme: "avromed" | null;
 };
 
 export const PHARMACY: SiteProfile = {
@@ -43,6 +65,12 @@ export const PHARMACY: SiteProfile = {
   appName: "Pharmacy Monitor",
   envFile: "/etc/pharmacy-monitor/env",
   pharmacyPages: true,
+  drugCountry: true,
+  wolt: true,
+  woltOwnVenue: false,
+  catalogReadOnly: false,
+  viewerSelectable: false,
+  theme: null,
 };
 
 export const ELECTRONICS: SiteProfile = {
@@ -58,11 +86,36 @@ export const ELECTRONICS: SiteProfile = {
   appName: "Price Monitor",
   envFile: "/etc/electro-monitor/env",
   pharmacyPages: false,
+  drugCountry: false,
+  wolt: false,
+  woltOwnVenue: false,
+  catalogReadOnly: false,
+  viewerSelectable: true,
+  theme: null,
+};
+
+/** Кабинет партнёра Biznesdoktor: клиент Avromed, его сайт — aloe.az (docs/AVROMED.md). */
+export const AVROMED: SiteProfile = {
+  name: "avromed",
+  sites: ["aloe", "pharmonline", "aptekonline"],
+  clientSite: "aloe",
+  domains: PHARMACY.domains,
+  titles: { aloe: "Avromed", pharmonline: "Pharmonline", aptekonline: "Aptekonline" },
+  appName: "Avromed Price Monitor",
+  envFile: "/etc/avromed-monitor/env",
+  pharmacyPages: false,
+  drugCountry: true,
+  wolt: true,
+  woltOwnVenue: true,
+  catalogReadOnly: true,
+  viewerSelectable: false,
+  theme: "avromed",
 };
 
 const PROFILES: Readonly<Record<string, SiteProfile>> = {
   [PHARMACY.name]: PHARMACY,
   [ELECTRONICS.name]: ELECTRONICS,
+  [AVROMED.name]: AVROMED,
 };
 
 /**
@@ -124,21 +177,29 @@ export function messagesForProfile<T>(
 
   const client = profile.sites.includes(viewerSite) ? viewerSite : profile.clientSite;
   const order = [client, ...profile.sites.filter((site) => site !== client)];
-  const replacements: [RegExp, string][] = [];
+  // Порядок — порядок вариантов в выражении: адрес раньше имени
+  // («pharmonline.az» не должен стать «Kontakt Home.az»).
+  const replacements = new Map<string, string>([
+    [PHARMACY.envFile, profile.envFile],
+    [PHARMACY.appName, profile.appName],
+  ]);
+  const patterns = [escapeRegExp(PHARMACY.envFile), escapeRegExp(PHARMACY.appName)];
   PHARMACY.sites.forEach((pharmacySite, position) => {
     const site = order[position];
     if (!site) return;
-    // Сначала адрес, потом имя: «pharmonline.az» не должен стать «Kontakt Home.az».
-    replacements.push([new RegExp(escapeRegExp(PHARMACY.domains[pharmacySite]), "gi"), profile.domains[site]]);
-    replacements.push([new RegExp(`\\b${escapeRegExp(pharmacySite)}\\b`, "gi"), profile.titles[site]]);
+    const domain = PHARMACY.domains[pharmacySite];
+    replacements.set(domain, profile.domains[site]);
+    replacements.set(pharmacySite, profile.titles[site]);
+    patterns.push(escapeRegExp(domain), `\\b${escapeRegExp(pharmacySite)}\\b`);
   });
-  // Раньше названия: «/etc/pharmacy-monitor/env» не должен попасть под замену имени.
-  replacements.unshift([new RegExp(escapeRegExp(PHARMACY.envFile), "g"), profile.envFile]);
-  replacements.push([new RegExp(escapeRegExp(PHARMACY.appName), "gi"), profile.appName]);
+  // Одним проходом, а не заменами друг за другом: у профиля avromed сайты те же,
+  // только в другом порядке, и вторая замена меняла бы то, что вписала первая.
+  const names = new RegExp(patterns.join("|"), "gi");
+  const lowered = new Map([...replacements].map(([from, to]) => [from.toLowerCase(), to]));
 
   const rewrite = (value: string | Messages): string | Messages => {
     if (typeof value === "string") {
-      return replacements.reduce((text, [pattern, to]) => text.replace(pattern, to), value);
+      return value.replace(names, (found) => lowered.get(found.toLowerCase()) ?? found);
     }
     return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, rewrite(inner)]));
   };

@@ -38,6 +38,7 @@ from src.comparison_export import (
     _write_text,
     baku_time,
 )
+from src.wolt import VENUE_PAGE
 
 __all__ = ["XLSX_MEDIA_TYPE", "build_workbook", "filename"]
 
@@ -56,6 +57,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "open": "открыть",
         "out_of_stock": "нет в наличии",
         "info_title": "Аптеки Wolt и Pharmonline — сравнение цен",
+        "info_title_own": "Аптеки на Wolt — сравнение цен",
         "info_generated": "Выгружено",
         "info_search": "Поиск",
         "all": "все товары",
@@ -78,6 +80,11 @@ _STRINGS: dict[str, dict[str, str]] = {
             "низкая цена в строке, красным — самая высокая, серым — нет в "
             "наличии (в сравнение цен не идёт)."
         ),
+        "info_rule_own": (
+            "Один и тот же товар узнаётся по названию, дозировке и фасовке. Цены "
+            "всех аптек — с Wolt. Зелёным — самая низкая цена в строке, красным — "
+            "самая высокая, серым — нет в наличии (в сравнение цен не идёт)."
+        ),
     },
     "az": {
         "filename": "wolt-muqayise",
@@ -93,6 +100,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "open": "aç",
         "out_of_stock": "stokda yoxdur",
         "info_title": "Wolt aptekləri və Pharmonline — qiymət müqayisəsi",
+        "info_title_own": "Wolt-dakı apteklər — qiymət müqayisəsi",
         "info_generated": "Yüklənib",
         "info_search": "Axtarış",
         "all": "bütün məhsullar",
@@ -115,6 +123,11 @@ _STRINGS: dict[str, dict[str, str]] = {
             "Yaşıl — sətirdə ən aşağı qiymət, qırmızı — ən yüksək, boz — stokda "
             "yoxdur (qiymət müqayisəsinə daxil deyil)."
         ),
+        "info_rule_own": (
+            "Eyni məhsul ad, doza və qablaşdırmaya görə tanınır. Bütün apteklərin "
+            "qiymətləri Wolt-dan götürülür. Yaşıl — sətirdə ən aşağı qiymət, "
+            "qırmızı — ən yüksək, boz — stokda yoxdur (qiymət müqayisəsinə daxil deyil)."
+        ),
     },
     "en": {
         "filename": "wolt-comparison",
@@ -130,6 +143,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "open": "open",
         "out_of_stock": "out of stock",
         "info_title": "Wolt pharmacies and Pharmonline — price comparison",
+        "info_title_own": "Pharmacies on Wolt — price comparison",
         "info_generated": "Exported",
         "info_search": "Search",
         "all": "all products",
@@ -150,6 +164,11 @@ _STRINGS: dict[str, dict[str, str]] = {
             "The same product is recognised by name, dose and pack size. "
             "Pharmonline's price comes from its site, the pharmacies' prices "
             "from Wolt. Green is the lowest price in the row, red the highest, "
+            "grey is out of stock (not compared)."
+        ),
+        "info_rule_own": (
+            "The same product is recognised by name, dose and pack size. All prices "
+            "come from Wolt. Green is the lowest price in the row, red the highest, "
             "grey is out of stock (not compared)."
         ),
     },
@@ -257,7 +276,9 @@ def _write_summary(
             ws.cell(row=line, column=1).font = Font(bold=True)
         line += 1
 
-    put(t["info_title"])
+    # «Своя» колонка — заведение Wolt, а не сайт: тексты про цены с сайта не нужны.
+    own = "_own" if all(v["url"].startswith(VENUE_PAGE) for v in data["venues"]) else ""
+    put(t[f"info_title{own}"])
     ws["A1"].font = Font(bold=True, size=13)
     put(t["info_generated"], f"{baku_time(generated_at):%d.%m.%Y %H:%M} (Bakı)")
     put(t["info_search"], search or t["all"])
@@ -297,7 +318,7 @@ def _write_summary(
         ws.cell(row=line, column=5, value=pair["b_cheaper"])
         line += 1
     line += 1
-    _write_text(ws.cell(row=line, column=1), t["info_rule"])
+    _write_text(ws.cell(row=line, column=1), t[f"info_rule{own}"])
     for column, width in zip("ABCDE", (60, 14, 18, 22, 22), strict=True):
         ws.column_dimensions[column].width = width
 

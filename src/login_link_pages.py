@@ -31,6 +31,8 @@ Referer, Location редиректа и этот заголовок. Поэто�
 
 from __future__ import annotations
 
+from src.site_profile import APP_NAME
+
 # Под этим ключом токен ждёт форму создания пароля. Живёт во вкладке: другой
 # сайт и вкладка, открытая заново, его не видят, с закрытием вкладки он
 # пропадает. Копия вкладки, сделанная самим браузером («дублировать»,
@@ -43,7 +45,7 @@ _PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Pharmacy Monitor</title>
+<title>__APP__</title>
 <style>
   body { margin: 0; min-height: 100vh; display: flex; align-items: center;
          justify-content: center; font-family: system-ui, sans-serif;
@@ -155,8 +157,8 @@ _SIGN_IN = """
             "Ссылка неполная. Откройте её из письма ещё раз.");
     return;
   }
-  say("Pharmacy Monitor-a daxil olmaq üçün düyməni basın.",
-      "Нажмите кнопку, чтобы войти в Pharmacy Monitor.");
+  say("__APP__-a daxil olmaq üçün düyməni basın.",
+      "Нажмите кнопку, чтобы войти в __APP__.");
   offer("Daxil ol", "Войти", signIn, true);
 """
 
@@ -175,5 +177,7 @@ _SET_PASSWORD = """
   window.location.replace("/set-password");
 """.replace("__KEY__", LINK_TOKEN_STORAGE_KEY)
 
-SIGN_IN_PAGE = _PAGE.replace("__SCRIPT__", _SIGN_IN.strip("\n"))
-SET_PASSWORD_PAGE = _PAGE.replace("__SCRIPT__", _SET_PASSWORD.strip("\n"))
+SIGN_IN_PAGE = _PAGE.replace("__SCRIPT__", _SIGN_IN.strip("\n")).replace("__APP__", APP_NAME)
+SET_PASSWORD_PAGE = _PAGE.replace("__SCRIPT__", _SET_PASSWORD.strip("\n")).replace(
+    "__APP__", APP_NAME
+)

@@ -36,6 +36,7 @@ from src import (
     daily_letter_state,
     notifier,
     product_policy,
+    site_profile,
     storage,
 )
 from src._time import utcnow
@@ -455,7 +456,7 @@ def _render_pharmonline_admission_email(run_id: int, items: list[tuple[str, str,
 <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f4f4f5;padding:20px;">
   <table style="max-width:600px;margin:0 auto;background:white;border-radius:8px;overflow:hidden;width:100%;border-collapse:collapse;">
     <tr><td style="padding:24px;border-bottom:1px solid #e4e4e7;">
-      <div style="font-size:14px;color:#71717a;margin-bottom:4px;">Pharmacy Monitor</div>
+      <div style="font-size:14px;color:#71717a;margin-bottom:4px;">{site_profile.APP_NAME}</div>
       <div style="font-size:22px;font-weight:600;color:#18181b;">Сбор pharmonline сам допустил {len(items)} тов.</div>
       <div style="font-size:13px;color:#71717a;margin-top:4px;">новых — {new_count} · вернувшихся под прежним идентификатором и адресом — {returned_count} · прогон #{run_id}</div>
     </td></tr>
@@ -500,7 +501,7 @@ def mail_pharmonline_admission_to_admins(
             storage.TenantUser.role.in_(ADMIN_ROLES),
         )
     ).all()
-    subject = f"Pharmacy Monitor — сбор pharmonline сам допустил {len(items)} тов."
+    subject = f"{site_profile.APP_NAME} — сбор pharmonline сам допустил {len(items)} тов."
     html_body = _render_pharmonline_admission_email(run_id, items)
     for user in admins:
         if not _severity_passes(user.email_severity_min, "warning", DEFAULT_EMAIL_SEVERITY):
@@ -1048,7 +1049,7 @@ def _price_letter_subject(report: _PriceReport) -> str:
         if differing
         else "различий нет"
     )
-    return f"Pharmacy Monitor — цены на {day:%d.%m.%Y}: {found}"
+    return f"{site_profile.APP_NAME} — цены на {day:%d.%m.%Y}: {found}"
 
 
 # «По проверенным сборам», а не «событий не было»: события сбора, не прошедшего
@@ -1133,7 +1134,7 @@ def _render_price_report(report: _PriceReport) -> str:
     public = os.environ.get("PHARMACY_PUBLIC_URL", "")
     file_name = escape(report.attachment[0], quote=False)
     return f"""<tr><td style="padding:24px 24px 8px;">
-      <div style="font-size:14px;color:#71717a;margin-bottom:4px;">Pharmacy Monitor</div>
+      <div style="font-size:14px;color:#71717a;margin-bottom:4px;">{site_profile.APP_NAME}</div>
       <div style="font-size:22px;font-weight:600;color:#18181b;">{_price_letter_title(report)}</div>
       <div style="font-size:13px;color:#71717a;margin-top:4px;">{client} в сравнении с {rivals}</div>
     </td></tr>
@@ -1168,7 +1169,7 @@ def _render_single_event_email(event: storage.AlertEvent) -> str:
 <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f4f4f5;padding:20px;">
   <table style="max-width:600px;margin:0 auto;background:white;border-radius:8px;overflow:hidden;width:100%;border-collapse:collapse;">
     <tr><td style="padding:24px;border-bottom:1px solid #e4e4e7;">
-      <div style="font-size:14px;color:#71717a;margin-bottom:4px;">Pharmacy Monitor</div>
+      <div style="font-size:14px;color:#71717a;margin-bottom:4px;">{site_profile.APP_NAME}</div>
       <div style="font-size:20px;font-weight:600;color:#18181b;">{event.severity.upper()} alert</div>
     </td></tr>
     {_format_event_html(event)}
@@ -1367,7 +1368,7 @@ def _digest_period_name(kind: str) -> str:
 def _digest_subject(events: list[storage.AlertEvent], kind: str) -> str:
     total = len(events)
     subject = (
-        f"Pharmacy Monitor — дайджест за {_digest_period_name(kind)}: "
+        f"{site_profile.APP_NAME} — дайджест за {_digest_period_name(kind)}: "
         f"{_num(total)} {_plural(total, 'событие', 'события', 'событий')}"
     )
     critical = _bucket_counts(events).get("critical", 0)
@@ -1479,7 +1480,7 @@ def _render_digest_email(
     title = f"Дайджест за {period_name}"
     if price_report is None:
         header = f"""<tr><td style="padding:24px;">
-      <div style="font-size:14px;color:#71717a;margin-bottom:4px;">Pharmacy Monitor</div>
+      <div style="font-size:14px;color:#71717a;margin-bottom:4px;">{site_profile.APP_NAME}</div>
       <div style="font-size:22px;font-weight:600;color:#18181b;">Дайджест за {period_name}</div>
       <div style="font-size:13px;color:#71717a;margin-top:4px;">{period} · {totals}</div>
     </td></tr>"""
@@ -1527,7 +1528,7 @@ def _batch_subject(events: list[storage.AlertEvent]) -> str:
         e = events[0]
         return f"[{e.severity.upper()}] {(e.title or '')[:80]}"
     worst = max(events, key=lambda e: SEVERITY_ORDER.get(e.severity, 0)).severity
-    return f"[{worst.upper()}] Pharmacy Monitor — {len(events)} алертов"
+    return f"[{worst.upper()}] {site_profile.APP_NAME} — {len(events)} алертов"
 
 
 def _render_batch_email(events: list[storage.AlertEvent], *, note: str | None = None) -> str:
@@ -1555,7 +1556,7 @@ def _render_batch_email(events: list[storage.AlertEvent], *, note: str | None = 
 <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f4f4f5;padding:20px;">
   <table style="max-width:600px;margin:0 auto;background:white;border-radius:8px;overflow:hidden;width:100%;border-collapse:collapse;">
     <tr><td style="padding:24px;border-bottom:1px solid #e4e4e7;">
-      <div style="font-size:14px;color:#71717a;margin-bottom:4px;">Pharmacy Monitor</div>
+      <div style="font-size:14px;color:#71717a;margin-bottom:4px;">{site_profile.APP_NAME}</div>
       <div style="font-size:22px;font-weight:600;color:#18181b;">{len(events)} алертов за прогон</div>
       <div style="font-size:13px;color:#71717a;margin-top:4px;">{summary}</div>
     </td></tr>
@@ -1574,7 +1575,7 @@ def _format_batch_text(events: list[storage.AlertEvent]) -> str:
     """Telegram: одно сообщение со списком (cap 30 строк)."""
     ordered = sorted(events, key=lambda e: -SEVERITY_ORDER.get(e.severity, 0))
     emoji = {"critical": "🔴", "warning": "⚠️", "info": "ℹ️", "opportunity": "💡"}
-    lines = [f"*Pharmacy Monitor — {len(events)} алертов*"]
+    lines = [f"*{site_profile.APP_NAME} — {len(events)} алертов*"]
     for e in ordered[:30]:
         lines.append(f"{emoji.get(e.severity, '•')} {(e.title or '')[:120]}")
     if len(ordered) > 30:

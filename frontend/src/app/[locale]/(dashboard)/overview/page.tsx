@@ -22,6 +22,7 @@ import {
   type SystemStatus,
 } from "@/lib/api";
 import { OnboardingTip } from "@/components/onboarding-tip";
+import { PositionHome } from "@/components/position-home";
 import { QuickActions } from "@/components/quick-actions";
 import { formatNumber, formatRelative, formatPrice } from "@/lib/utils";
 import { categoryDisplayLabel } from "@/lib/category-label";
@@ -33,9 +34,15 @@ import {
   RunStatusBadge as StatusBadge,
 } from "@/components/run-status";
 import { MetricStrip } from "@/components/metric-strip";
+import { PROFILE } from "@/lib/site-profile";
 import { useViewerSite } from "@/lib/viewer-site";
 
 export default function OverviewPage() {
+  // У экземпляра со своим видом главная другая: ответ о ценах, а не прогоны.
+  return PROFILE.theme === "avromed" ? <PositionHome /> : <SystemOverview />;
+}
+
+function SystemOverview() {
   const t = useTranslations("overview");
   const tCommon = useTranslations("common");
   const locale = useLocale();

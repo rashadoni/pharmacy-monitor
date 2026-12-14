@@ -4,6 +4,7 @@ import az from "../../messages/az.json";
 import en from "../../messages/en.json";
 import ru from "../../messages/ru.json";
 import {
+  AVROMED,
   ELECTRONICS,
   PHARMACY,
   PROFILE,
@@ -54,6 +55,46 @@ describe("профиль экземпляра", () => {
     }
     expect(siteDomain("unknown", ELECTRONICS)).toBe("unknown");
     expect(siteTitle("unknown", ELECTRONICS)).toBe("unknown");
+  });
+});
+
+describe("кабинет Avromed", () => {
+  it("свой сайт — aloe под именем Avromed, первым; каталог только читается", () => {
+    expect(profileFromEnvironment("avromed")).toBe(AVROMED);
+    expect(AVROMED.sites).toEqual(["aloe", "pharmonline", "aptekonline"]);
+    expect(AVROMED.clientSite).toBe("aloe");
+    expect(siteTitle("aloe", AVROMED)).toBe("Avromed");
+    expect(siteDomain("aloe", AVROMED)).toBe("aloe.az");
+    expect(AVROMED.catalogReadOnly).toBe(true);
+    expect(AVROMED.woltOwnVenue).toBe(true);
+    expect(AVROMED.viewerSelectable).toBe(false);
+  });
+
+  it("у других экземпляров вид общий, каталог правится", () => {
+    for (const profile of [PHARMACY, ELECTRONICS]) {
+      expect(profile.theme).toBeNull();
+      expect(profile.catalogReadOnly).toBe(false);
+      expect(profile.woltOwnVenue).toBe(false);
+    }
+    expect([PHARMACY.wolt, PHARMACY.drugCountry, PHARMACY.viewerSelectable]).toEqual([true, true, false]);
+    expect([ELECTRONICS.wolt, ELECTRONICS.drugCountry, ELECTRONICS.viewerSelectable]).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it("сайты те же, что у аптеки, но в другом порядке: имя меняется один раз", () => {
+    // Замены друг за другом дали бы «Aptekonline»: pharmonline → aloe → aptekonline.
+    expect(
+      messagesForProfile(
+        { a: "pharmonline дешевле, чем aptekonline и aloe", b: "pharmonline.az, aptekonline.az, aloe.az" },
+        AVROMED,
+      ),
+    ).toEqual({
+      a: "Avromed дешевле, чем Pharmonline и Aptekonline",
+      b: "aloe.az, pharmonline.az, aptekonline.az",
+    });
   });
 });
 

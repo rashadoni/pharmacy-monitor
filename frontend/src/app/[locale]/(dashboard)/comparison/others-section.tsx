@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import type { ComparisonOther } from "@/lib/api";
 import { formatPrice } from "@/lib/utils";
-import { IS_PHARMACY, siteTitle } from "@/lib/site-profile";
+import { PROFILE, siteTitle } from "@/lib/site-profile";
 import { useViewerSites } from "@/lib/viewer-site";
 
 /**
@@ -113,7 +113,7 @@ function OtherPrice({ other }: { other: ComparisonOther }) {
       }`}
     >
       <span>{formatPrice(other.price, locale)}</span>
-      {IS_PHARMACY && (
+      {PROFILE.drugCountry && (
         <span
           className={`mt-0.5 rounded-sm border px-1 py-px text-[9px] font-medium leading-none ${
             verifiedCountry

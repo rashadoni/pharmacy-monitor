@@ -950,7 +950,7 @@ def _prices_for_match(
     совместимости с сигнатурой, но семантика теперь — «текущая (latest)
     цена», что и нужно для realtime undercut alerts.
     """
-    out: dict[str, float | None] = {CLIENT_SITE: None, "aptekonline": None, "aloe": None}
+    out: dict[str, float | None] = dict.fromkeys(site_profile.SITES)
     from src.product_policy import policy_identity_eligibility, policy_offer_eligibility
 
     if not policy_identity_eligibility(list(match.products)).eligible:

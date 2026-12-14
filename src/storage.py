@@ -1485,6 +1485,9 @@ def refuse_database_of_another_profile(session_factory) -> None:
     у арендатора по умолчанию: его заводит первый же `init_db` из профиля.
 
     Отказ — только когда метка называет сайт ДРУГОГО известного профиля.
+    Экземпляру с зеркалом (avromed) этого мало: сайты у него те же, что у
+    аптечного, а зеркало пишет каталог целиком, поэтому чужой для него любая
+    метка, кроме сайта его собственного клиента.
     Пустая метка, незнакомый сайт и недоступная база отказом не считаются:
     проверка не должна останавливать экземпляр, чья база просто старше её.
     """
@@ -1497,13 +1500,15 @@ def refuse_database_of_another_profile(session_factory) -> None:
             )
     except Exception:
         return
-    if not client_site or client_site in site_profile.SITES:
+    if not client_site or client_site == site_profile.CLIENT_SITE:
+        return
+    if client_site in site_profile.SITES and not site_profile.is_mirrored():
         return
     owner = next(
         (
             profile.name
             for profile in site_profile.PROFILES.values()
-            if client_site in profile.sites
+            if client_site in profile.sites and profile.name != site_profile.PROFILE.name
         ),
         None,
     )
