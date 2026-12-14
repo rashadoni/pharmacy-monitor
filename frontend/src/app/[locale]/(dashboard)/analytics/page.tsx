@@ -23,7 +23,7 @@ import {
   type CategoryComparisonRow,
   type ForecastMover,
 } from "@/lib/api";
-import { PROFILE, SITES } from "@/lib/site-profile";
+import { PROFILE, SITES, siteTitle } from "@/lib/site-profile";
 
 // Цвет — по месту сайта в профиле: клиент первым (синий), дальше конкуренты.
 // В кабинете со своей темой зелёный и красный значат цену, поэтому здесь их нет.
@@ -124,7 +124,13 @@ function BrandShareSection() {
             <Tooltip formatter={(v: number, name: string) => [v, name]} />
             <Legend />
             {SITES.map((site) => (
-              <Bar key={site} dataKey={site} stackId="a" fill={SITE_COLORS[site]} />
+              <Bar
+                key={site}
+                dataKey={site}
+                name={PROFILE.theme ? siteTitle(site) : site}
+                stackId="a"
+                fill={SITE_COLORS[site]}
+              />
             ))}
           </BarChart>
         </ResponsiveContainer>

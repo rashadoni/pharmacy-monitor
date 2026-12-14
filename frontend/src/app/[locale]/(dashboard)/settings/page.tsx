@@ -24,6 +24,7 @@ const PASSWORD_PROBLEM_TEXT = {
 export default function SettingsPage() {
   const router = useRouter();
   const t = useTranslations("settings");
+  const tCabinet = useTranslations("cabinet");
   const tCommon = useTranslations("common");
   const tAuth = useTranslations("auth");
   const meQ = useQuery({ queryKey: ["me"], queryFn: api.me });
@@ -87,7 +88,7 @@ export default function SettingsPage() {
           >
             <div>
               <div className="font-medium text-sm">{t("users_link_label")}</div>
-              <div className="text-xs text-muted-foreground mt-0.5">{t("users_link_hint")}</div>
+              <div className="text-xs text-muted-foreground mt-0.5">{PROFILE.letters ? t("users_link_hint") : tCabinet("users_hint")}</div>
             </div>
             <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
           </Link>

@@ -31,13 +31,20 @@ export function intlLocale(locale: string): string {
 }
 
 /**
- * Chromium не знает числового формата az и пишет по-английски: «AZN 43.26».
- * Запись чисел в az та же, что в ru, поэтому кабинет берёт её.
+ * Chromium числа и время az знает только по имени: пишет «AZN 43.26» и «-2 min».
+ * Запись чисел в az та же, что в ru, поэтому кабинет берёт её; слова о времени —
+ * `azRelative`. Остальные профили пишут как писали.
  */
 function numberLocale(locale: string): string {
-  const full = intlLocale(locale);
-  if (!PROFILE.theme || Intl.NumberFormat.supportedLocalesOf(full).length > 0) return full;
-  return "ru-RU";
+  return PROFILE.theme && locale === "az" ? "ru-RU" : intlLocale(locale);
+}
+
+const AZ_UNITS = { second: "saniyə", minute: "dəqiqə", hour: "saat", day: "gün" } as const;
+
+/** «2 dəqiqə əvvəl»: после числа существительное в az не меняется. */
+export function azRelative(value: number, unit: keyof typeof AZ_UNITS): string {
+  if (value === 0) return unit === "day" ? "bu gün" : "indicə";
+  return `${Math.abs(value)} ${AZ_UNITS[unit]} ${value < 0 ? "əvvəl" : "sonra"}`;
 }
 
 export function formatNumber(value: number, locale: string): string {
@@ -69,7 +76,10 @@ export function formatRelative(iso: string | null | undefined, locale = "ru"): s
   const d = new Date(iso);
   const diff = d.getTime() - Date.now();
   const abs = Math.abs(diff);
-  const relative = new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: "auto" });
+  const relative =
+    PROFILE.theme && locale === "az"
+      ? { format: azRelative }
+      : new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: "auto" });
   if (abs < 60_000) return relative.format(0, "second");
   if (abs < 3_600_000) return relative.format(Math.round(diff / 60_000), "minute");
   if (abs < 86_400_000) return relative.format(Math.round(diff / 3_600_000), "hour");

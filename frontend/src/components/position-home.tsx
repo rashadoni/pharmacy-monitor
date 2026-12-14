@@ -235,7 +235,7 @@ function BeatenList({ rows, locale }: { rows: BeatenRow[]; locale: string }) {
         >
           <span className="min-w-0 break-words">{row.name}</span>
           <span className="text-right font-semibold tabular-nums text-destructive">
-            {t("gap", { pct: row.gap_pct / 100 })}
+            {t("gap", { pct: `${formatNumber(row.gap_pct, locale)}` })}
           </span>
           <span className="col-span-2 text-xs tabular-nums text-muted-foreground">
             <PriceLink url={row.own_url}>

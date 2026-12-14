@@ -35,6 +35,7 @@ type Sev = (typeof SEVERITIES)[number];
 
 export default function UsersPage() {
   const t = useTranslations("users");
+  const tCabinet = useTranslations("cabinet");
   const tCommon = useTranslations("common");
   const qc = useQueryClient();
   const meQ = useQuery({ queryKey: ["me"], queryFn: api.me });
@@ -70,10 +71,10 @@ export default function UsersPage() {
           href="/settings"
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-2"
         >
-          <ArrowLeft className="h-4 w-4" /> {t("back")}
+          {!PROFILE.theme && <ArrowLeft className="h-4 w-4" />} {t("back")}
         </Link>
         <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+        <p className="text-sm text-muted-foreground">{PROFILE.letters ? t("subtitle") : tCabinet("users_subtitle")}</p>
       </div>
 
       {meQ.isError && (
