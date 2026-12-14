@@ -7,13 +7,17 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /** AZN-formatted price. Returns "—" if null/0. */
-export function formatPrice(value: number | null | undefined, locale: string): string {
+export function formatPrice(
+  value: number | null | undefined,
+  locale: string,
+  maxDigits = 2,
+): string {
   if (value == null || value === 0) return "—";
   return new Intl.NumberFormat(numberLocale(locale), {
     style: "currency",
     currency: "AZN",
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: maxDigits,
   }).format(value);
 }
 

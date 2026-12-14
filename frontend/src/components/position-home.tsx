@@ -228,27 +228,31 @@ function BeatenList({ rows, locale }: { rows: BeatenRow[]; locale: string }) {
   const t = useTranslations("cabinet");
   return (
     <ul className="divide-y divide-border pb-3 pt-1">
-      {rows.map((row) => (
-        <li
-          key={`${row.name}|${row.rival}`}
-          className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 py-2.5 text-sm"
-        >
-          <span className="min-w-0 break-words">{row.name}</span>
-          <span className="text-right font-semibold tabular-nums text-destructive">
-            {t("gap", { pct: `${formatNumber(row.gap_pct, locale)}` })}
-          </span>
-          <span className="col-span-2 text-xs tabular-nums text-muted-foreground">
-            <PriceLink url={row.own_url}>
-              {t("own_price", { price: formatPrice(row.own_price, locale) })}
-            </PriceLink>
-            {" · "}
-            <PriceLink url={row.rival_url}>
-              {t("rival_price", { name: row.rival, price: formatPrice(row.rival_price, locale) })}
-            </PriceLink>
-            {row.per_unit && <> · {t("per_unit")}</>}
-          </span>
-        </li>
-      ))}
+      {rows.map((row) => {
+        // Таблетка стоит копейки: до сотых две разные цены за штуку сошлись бы в одну.
+        const digits = row.per_unit ? 4 : 2;
+        return (
+          <li
+            key={`${row.name}|${row.rival}`}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 py-2.5 text-sm"
+          >
+            <span className="min-w-0 break-words">{row.name}</span>
+            <span className="text-right font-semibold tabular-nums text-destructive">
+              {t("gap", { pct: `${formatNumber(row.gap_pct, locale)}` })}
+            </span>
+            <span className="col-span-2 text-xs tabular-nums text-muted-foreground">
+              <PriceLink url={row.own_url}>
+                {t("own_price", { price: formatPrice(row.own_price, locale, digits) })}
+              </PriceLink>
+              {" · "}
+              <PriceLink url={row.rival_url}>
+                {t("rival_price", { name: row.rival, price: formatPrice(row.rival_price, locale, digits) })}
+              </PriceLink>
+              {row.per_unit && <> · {t("per_unit")}</>}
+            </span>
+          </li>
+        );
+      })}
     </ul>
   );
 }

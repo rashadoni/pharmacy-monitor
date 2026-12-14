@@ -154,7 +154,8 @@ TABLES: tuple[MirroredTable, ...] = (
 
 # Отпечаток каталога: одинаковый у источника и зеркала — копировать нечего.
 # `products.canonical_id` и свёртки строк в нём ради правок оператора, сделанных
-# между сборами: пары, их названия и отметки, ярлыки категорий.
+# между сборами: пары, их названия и отметки, ярлыки категорий. Колонки названы
+# поимённо: строка целиком требует прав на каждую колонку и зависит от их порядка.
 _FINGERPRINT = text(
     """
     SELECT (SELECT max(id) FROM runs),
@@ -170,7 +171,9 @@ _FINGERPRINT = text(
            (SELECT sum(hashtext(concat_ws('|', id, canonical_name, needs_review, is_manual))
                        ::bigint) FROM matches),
            (SELECT count(*) FROM categories),
-           (SELECT sum(hashtext(categories::text)::bigint) FROM categories),
+           (SELECT sum(hashtext(concat_ws('|', id, key, label_ru, label_az, pharmonline_slug,
+                                          aptekonline_slug, aloe_slug, is_active))
+                       ::bigint) FROM categories),
            (SELECT max(id) FROM wolt_scrapes),
            (SELECT max(finished_at) FROM wolt_scrapes)
     """
@@ -359,10 +362,14 @@ def _report_lost_own_rows(target: Connection) -> None:
     """
     for model in (storage.SupplierPrice, storage.StockLevel):
         name = model.__table__.name
+        # Привязка бывает к паре или к товару; пустая ссылка — не потеря.
         lost = target.scalar(
             text(
-                f'SELECT count(*) FROM "{name}" own WHERE NOT EXISTS '
-                "(SELECT 1 FROM mirror_matches s WHERE s.id = own.canonical_id)"
+                f'SELECT count(*) FROM "{name}" own WHERE '
+                "(own.canonical_id IS NOT NULL AND NOT EXISTS "
+                "(SELECT 1 FROM mirror_matches s WHERE s.id = own.canonical_id)) OR "
+                "(own.product_id IS NOT NULL AND NOT EXISTS "
+                "(SELECT 1 FROM mirror_products s WHERE s.id = own.product_id))"
             )
         )
         if lost:

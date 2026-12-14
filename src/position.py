@@ -102,9 +102,9 @@ def beaten_on_sites(rows: Iterable[dict[str, Any]], own: str) -> list[dict]:
             {
                 "id": row["canonical_id"],
                 "name": mine.get("name") or row["name"],
-                "own_price": round(own_value, 2) if per_unit else mine["price"],
+                "own_price": round(own_value, 4) if per_unit else mine["price"],
                 "rival": site_profile.SITE_TITLES[site],
-                "rival_price": round(value, 2) if per_unit else best["price"],
+                "rival_price": round(value, 4) if per_unit else best["price"],
                 "per_unit": per_unit,
                 "gap_pct": round(gap * 100, 1),
                 "own_url": mine.get("url"),

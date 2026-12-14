@@ -300,6 +300,23 @@ def test_edits_between_scrapes_arrive_and_lost_costs_are_reported(databases, tmp
     assert "mirror: synced" in renamed.stdout and "matches: +0 ~1 -0" in renamed.stdout
     assert "mirror: unchanged" in _mirror(source, target, tmp_path).stdout
 
+    # Колонка, которой модель не знает и на которую прав нет, зеркало не останавливает.
+    with owner.begin() as connection:
+        connection.execute(text("ALTER TABLE categories ADD COLUMN later_addition text"))
+    assert "mirror: unchanged" in _mirror(source, target, tmp_path).stdout
+
+    with Session(_target(target)) as session:
+        product_id = session.scalar(select(storage.Product.id).order_by(storage.Product.id))
+        session.add(
+            storage.SupplierPrice(product_id=product_id, supplier_name="y", purchase_price=1)
+        )
+        session.commit()
+    with owner.begin() as connection:
+        connection.execute(text("UPDATE matches SET canonical_name = 'Третье имя'"))
+    kept = _mirror(source, target, tmp_path)
+    assert "mirror: synced" in kept.stdout
+    assert "mirror_own_rows_lost" not in kept.stdout + kept.stderr
+
     with Session(_target(target)) as session:
         match_id = session.scalar(select(storage.Match.id))
         session.add(
