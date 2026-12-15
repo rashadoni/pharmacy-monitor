@@ -55,7 +55,7 @@ export function PharmacyHome() {
         <CollectionDetails status={status} />
       ) : (
         <CollectionUnavailable
-          failed={healthQ.isError}
+          failed={healthQ.isError && !healthQ.isFetching}
           onRetry={() => void healthQ.refetch()}
         />
       )}
@@ -104,6 +104,7 @@ function TodayActions({ limit }: { limit: number }) {
       )}
       <div className="space-y-2">
         {shown.map((a, i) => (
+          // Один товар может получить два совета одного типа: номер держит ключ уникальным.
           <ActionRow key={`${a.type}|${a.product_name ?? a.title}|${i}`} action={a} />
         ))}
       </div>
@@ -129,7 +130,10 @@ function CollectionUnavailable({ failed, onRetry }: { failed: boolean; onRetry: 
     <section className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-5 py-4">
       <div className="min-w-0 flex-1">
         <h2 className="font-semibold">{t("collect_title")}</h2>
-        <p className={`text-sm ${failed ? "text-warning" : "text-muted-foreground"}`}>
+        <p
+          role={failed ? undefined : "status"}
+          className={`text-sm ${failed ? "text-warning" : "text-muted-foreground"}`}
+        >
           {failed ? t("collect_error") : tCommon("loading")}
         </p>
       </div>

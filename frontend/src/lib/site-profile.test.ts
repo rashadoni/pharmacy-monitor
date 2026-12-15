@@ -88,7 +88,7 @@ describe("кабинет Avromed", () => {
     expect(ELECTRONICS.theme).toBeNull();
     // Главная и время словами — свои поля, не тема: электроника как была.
     expect([PHARMACY.home, AVROMED.home, ELECTRONICS.home]).toEqual(["scoreboard", "position", "system"]);
-    expect(ELECTRONICS.azTimeWords).toBe(false);
+    expect([PHARMACY.azTimeWords, AVROMED.azTimeWords, ELECTRONICS.azTimeWords]).toEqual([true, true, false]);
     for (const profile of [PHARMACY, ELECTRONICS]) {
       expect(profile.catalogReadOnly).toBe(false);
       expect(profile.woltOwnVenue).toBe(false);
