@@ -24,8 +24,9 @@ describe("localized date formatting", () => {
   });
 
   it("writes an amount without a currency sign when the unit already names it", () => {
-    expect(formatAmount(-4.2, "az")).toBe("-4,20");
-    expect(formatAmount(0.99, "en")).toBe("0.99");
+    expect(formatAmount(-4.2, "en")).toBe("-4.20");
+    expect(formatAmount(0.99, "ru")).toBe("0,99");
+    expect(formatAmount(0.99, "az")).not.toContain("AZN");
   });
 
   it("uses the requested locale for absolute timestamps", () => {

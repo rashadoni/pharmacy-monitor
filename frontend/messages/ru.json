@@ -192,7 +192,7 @@
     "collect_show": "Подробнее",
     "collect_hide": "Свернуть",
     "all_runs": "Все прогоны",
-    "actions_more": "Показать ещё ({count} всего)",
+    "actions_more": "Показать все ({count})",
     "actions_less": "Показать меньше",
     "home_actions_title": "Ещё советы на сегодня",
     "home_actions_none": "Других советов сегодня нет.",

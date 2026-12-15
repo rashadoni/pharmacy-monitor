@@ -58,13 +58,9 @@ function PharmacyHome() {
     staleTime: 30_000,
   });
   const status = healthQ.data;
+  // «Финансовые данные на паузе» скажет сама карточка цен: второй раз не повторяем.
   const notices = (
     <>
-      {status?.product_policy?.policy_ready === false && (
-        <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
-          {tCommon("financial_data_paused")}
-        </div>
-      )}
       {status?.status === "degraded" && status?.product_policy?.policy_ready !== false && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           {tCommon("system_degraded")}
@@ -92,7 +88,7 @@ function TodayActions({ limit }: { limit: number }) {
   });
   // «Конкурент дешевле» уже стоит выше, в списке «Здесь нас обходят»: здесь — остальное.
   const items = (recommendationsQ.data?.items ?? []).filter((a) => a.type !== "undercut");
-  const shown = all ? items.slice(0, 10) : items.slice(0, limit);
+  const shown = all ? items : items.slice(0, limit);
   return (
     <section aria-labelledby="today-actions" className="space-y-3">
       <div>
@@ -131,7 +127,7 @@ function TodayActions({ limit }: { limit: number }) {
           aria-expanded={all}
           className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline md:min-h-0"
         >
-          {all ? t("actions_less") : t("actions_more", { count: Math.min(items.length, 10) })}
+          {all ? t("actions_less") : t("actions_more", { count: items.length })}
         </button>
       )}
     </section>
@@ -141,20 +137,27 @@ function TodayActions({ limit }: { limit: number }) {
 /** Прогоны и состояние системы — одной строкой, подробности по нажатию. */
 function CollectionDetails({ status }: { status: SystemStatus }) {
   const t = useTranslations("overview");
-  const latestBySiteQ = useQuery({
-    queryKey: ["runs-latest-by-site"],
-    queryFn: api.runsLatestBySite,
-  });
   const late = status.sites.some(
     (site) => site.hours_since == null || site.hours_since > site.max_age_hours,
   );
-  const ok = status.status === "up" && status.full_catalog_verified && !late;
+  const ok =
+    status.status === "up" &&
+    status.full_catalog_verified &&
+    status.db_ping_ms != null &&
+    status.redis_ping_ms != null &&
+    !late;
   // Когда что-то не так, блок открыт сразу; дальше открывает и закрывает человек.
   const [open, setOpen] = useState<boolean | null>(null);
   const expanded = open ?? !ok;
+  const latestBySiteQ = useQuery({
+    queryKey: ["runs-latest-by-site"],
+    queryFn: api.runsLatestBySite,
+    enabled: expanded,
+  });
   const Icon = ok ? CheckCircle2 : AlertTriangle;
   return (
     <section className="rounded-xl border border-border bg-card" aria-labelledby="collection-title">
+      <h2>
       <button
         type="button"
         onClick={() => setOpen(!expanded)}
@@ -180,6 +183,7 @@ function CollectionDetails({ status }: { status: SystemStatus }) {
           <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         )}
       </button>
+      </h2>
       {expanded && (
         <div id="collection-body" className="space-y-6 border-t border-border p-5">
           <SystemTruthPanel status={status} />
@@ -730,7 +734,7 @@ function ActionRow({ action }: { action: RoiAction }) {
   // Показываем РЕАЛЬНЫЕ цифры: разница на единицу + % спред.
   // Раньше тут было «{impact}/мес», но impact = unit_gap × 30 (placeholder
   // volume без основания) — вводило в заблуждение. Объёмов продаж у нас нет.
-  const hasGap = action.unit_gap_azn != null && action.spread_pct != null;
+  const hasGap = action.unit_gap_azn != null && action.unit_gap_azn !== 0 && action.spread_pct != null;
   const gapPositive = (action.unit_gap_azn ?? 0) > 0;
   return (
     <div className={`rounded-lg border ${tone} p-3`}>

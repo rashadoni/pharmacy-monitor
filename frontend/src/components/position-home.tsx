@@ -35,7 +35,11 @@ export function PositionHome({
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const positionQ = useQuery({ queryKey: ["position"], queryFn: api.position });
-  const statusQ = useQuery({ queryKey: ["system-status"], queryFn: api.systemStatus });
+  const statusQ = useQuery({
+    queryKey: ["system-status"],
+    queryFn: api.systemStatus,
+    staleTime: 30_000,
+  });
   const data = positionQ.data;
   // Одна шкала на обе площадки: полоски сравнимы между собой.
   const scale = data ? barShares([...data.sites.rivals, ...data.wolt.rivals]).max : 0;
@@ -48,7 +52,7 @@ export function PositionHome({
           <h1 className="text-2xl font-bold md:text-[1.75rem] md:leading-9">{t("title")}</h1>
           <p className="max-w-[70ch] text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        {aside}
+        {aside && <div className="shrink-0">{aside}</div>}
       </header>
       {notices}
 

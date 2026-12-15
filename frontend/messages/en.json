@@ -192,7 +192,7 @@
     "collect_show": "Details",
     "collect_hide": "Hide",
     "all_runs": "All runs",
-    "actions_more": "Show more ({count} in total)",
+    "actions_more": "Show all ({count})",
     "actions_less": "Show fewer",
     "home_actions_title": "More suggestions for today",
     "home_actions_none": "No other suggestions today.",
