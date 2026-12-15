@@ -83,9 +83,10 @@ describe("кабинет Avromed", () => {
     expect(AVROMED.viewerSelectable).toBe(false);
   });
 
-  it("у других экземпляров вид общий, каталог правится", () => {
+  it("у других экземпляров каталог правится; вид свой только у аптечного", () => {
+    expect(PHARMACY.theme).toBe("graphite");
+    expect(ELECTRONICS.theme).toBeNull();
     for (const profile of [PHARMACY, ELECTRONICS]) {
-      expect(profile.theme).toBeNull();
       expect(profile.catalogReadOnly).toBe(false);
       expect(profile.woltOwnVenue).toBe(false);
     }

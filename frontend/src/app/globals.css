@@ -13,6 +13,38 @@
   font-display: swap;
 }
 
+/* Шрифт аптечного экземпляра (тема graphite): три поднабора, браузер берёт
+   только те, в которых есть буквы страницы. Азербайджанские ə, ğ, ı, ş — в
+   latin-ext. Лицензия — OFL-onest.txt рядом. */
+@font-face {
+  font-family: "Onest";
+  src: url("./fonts/onest-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Onest";
+  src: url("./fonts/onest-latin-ext.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Onest";
+  src: url("./fonts/onest-cyrillic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
 @layer base {
   :root {
     color-scheme: light;
@@ -41,6 +73,17 @@
     --input: 240 6% 90%;
     --ring: 221 83% 53%;
     --radius: 0.5rem;
+    /* Боковое меню. По умолчанию — те же цвета, что у карточек и кнопок;
+       своё меню у темы graphite. */
+    --sidebar: var(--card);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-muted: var(--muted-foreground);
+    --sidebar-hover: var(--secondary);
+    --sidebar-active: var(--primary);
+    --sidebar-active-foreground: var(--primary-foreground);
+    --sidebar-active-icon: var(--primary-foreground);
+    --sidebar-border: var(--border);
+    --sidebar-danger: var(--destructive);
   }
 
   .dark {
@@ -99,6 +142,69 @@
     caret-color: hsl(var(--primary));
     scrollbar-color: hsl(234 20% 70%) transparent;
   }
+  /* Аптечный экземпляр: графитовое меню, тёплый сливочный фон, медь — для
+     действий и выбранного. Красный и зелёный — только про цену; медь от них
+     отстоит и по тону, и по насыщенности. */
+  [data-theme="graphite"] {
+    color-scheme: light;
+    --font-sans: "Onest", ui-sans-serif;
+    --background: 38 30% 96%;
+    --foreground: 28 12% 13%;
+    --card: 40 40% 99.5%;
+    --card-foreground: 28 12% 13%;
+    --primary: 20 62% 39%;
+    --primary-foreground: 40 40% 99%;
+    --secondary: 34 24% 91%;
+    --secondary-foreground: 28 14% 18%;
+    --muted: 34 24% 92%;
+    --muted-foreground: 28 8% 37%;
+    --accent: 26 52% 92%;
+    --accent-foreground: 20 58% 30%;
+    --destructive: 2 66% 44%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 60% 27%;
+    --success-foreground: 0 0% 100%;
+    --warning: 40 90% 31%;
+    --warning-foreground: 0 0% 100%;
+    --border: 33 20% 86%;
+    --input: 32 14% 72%;
+    --ring: 20 72% 46%;
+    --radius: 0.75rem;
+    --sidebar: 28 10% 12%;
+    --sidebar-foreground: 36 24% 89%;
+    --sidebar-muted: 34 14% 78%;
+    --sidebar-hover: 28 9% 17%;
+    --sidebar-active: 28 9% 20%;
+    --sidebar-active-foreground: 40 40% 98%;
+    --sidebar-active-icon: 22 78% 62%;
+    --sidebar-border: 28 9% 19%;
+    --sidebar-danger: 6 80% 72%;
+    accent-color: hsl(var(--primary));
+    caret-color: hsl(var(--primary));
+    scrollbar-color: hsl(32 14% 72%) transparent;
+  }
+  [data-theme="graphite"] ::selection {
+    background: hsl(24 70% 86%);
+    color: hsl(28 12% 13%);
+  }
+  [data-theme="graphite"] :is(h1, h2, h3) {
+    text-wrap: balance;
+    letter-spacing: -0.015em;
+  }
+  /* Цифры в таблицах одной ширины: столбцы цен не пляшут. */
+  [data-theme="graphite"] :is(table, [data-numeric]) {
+    font-variant-numeric: tabular-nums;
+  }
+  [data-theme="graphite"] main :is(table, input, select) {
+    background-color: hsl(var(--card));
+  }
+  [data-theme="graphite"] .text-amber-600 {
+    color: hsl(var(--warning));
+  }
+  [data-theme="graphite"] :focus-visible {
+    outline-color: hsl(var(--ring));
+  }
+
   [data-theme="avromed"] ::selection {
     background: hsl(237 70% 88%);
     color: hsl(236 42% 14%);

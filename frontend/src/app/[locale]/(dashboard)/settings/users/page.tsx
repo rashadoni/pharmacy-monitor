@@ -71,7 +71,7 @@ export default function UsersPage() {
           href="/settings"
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-2"
         >
-          {!PROFILE.theme && <ArrowLeft className="h-4 w-4" />} {t("back")}
+          {PROFILE.theme !== "avromed" && <ArrowLeft className="h-4 w-4" />} {t("back")}
         </Link>
         <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
         <p className="text-sm text-muted-foreground">{PROFILE.letters ? t("subtitle") : tCabinet("users_subtitle")}</p>

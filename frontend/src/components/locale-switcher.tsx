@@ -20,8 +20,11 @@ import { pathWithSearch } from "@/lib/locale-path";
 export function LocaleSwitcher({
   compact = false,
   onBar = false,
+  inSidebar = false,
 }: {
   compact?: boolean;
+  /** В боковом меню и шапке телефона: цвета меню (у темы graphite оно тёмное). */
+  inSidebar?: boolean;
   /** На цветной верхней панели: коды языков без флагов. */
   onBar?: boolean;
 }) {
@@ -70,7 +73,10 @@ export function LocaleSwitcher({
 
   return (
     <div
-      className="inline-flex overflow-hidden rounded-md border border-border text-xs"
+      className={
+        "inline-flex overflow-hidden rounded-md border text-xs " +
+        (inSidebar ? "border-sidebar-border" : "border-border")
+      }
       role="group"
       aria-label={t("language")}
     >
@@ -85,9 +91,13 @@ export function LocaleSwitcher({
           className={
             "flex min-h-11 items-center justify-center gap-1 py-1.5 transition-colors md:min-h-8 " +
             (compact ? "min-w-11 px-2 " : "px-3 ") +
-            (loc === current
-              ? "bg-primary text-primary-foreground font-semibold"
-              : "bg-card text-muted-foreground hover:bg-secondary")
+            (inSidebar
+              ? loc === current
+                ? "bg-sidebar-active text-sidebar-active-foreground font-semibold"
+                : "bg-sidebar text-sidebar-muted hover:bg-sidebar-hover"
+              : loc === current
+                ? "bg-primary text-primary-foreground font-semibold"
+                : "bg-card text-muted-foreground hover:bg-secondary")
           }
         >
           <span>{localeFlags[loc]}</span>

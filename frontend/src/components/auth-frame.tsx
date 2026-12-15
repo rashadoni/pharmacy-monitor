@@ -6,6 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Suspense } from "react";
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { BrandMark } from "@/components/nav";
 import { CLIENT_SITE, PROFILE, siteTitle } from "@/lib/site-profile";
 
 export function AuthFrame({
@@ -26,6 +27,13 @@ export function AuthFrame({
       <CabinetAuthFrame title={title} subtitle={subtitle}>
         {children}
       </CabinetAuthFrame>
+    );
+  }
+  if (PROFILE.theme === "graphite") {
+    return (
+      <GraphiteAuthFrame title={title} subtitle={subtitle} footer={footer}>
+        {children}
+      </GraphiteAuthFrame>
     );
   }
   return (
@@ -51,6 +59,46 @@ export function AuthFrame({
         </div>
         {footer}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Вход в аптечный экземпляр (тема graphite): графитовое поле, как меню внутри,
+ * и светлая карточка с формой. Знак и язык — над карточкой.
+ */
+function GraphiteAuthFrame({
+  title,
+  subtitle,
+  footer,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  footer?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-h-screen flex-col bg-sidebar px-4 py-6 text-sidebar-foreground">
+      <div className="mx-auto flex w-full max-w-md items-center justify-between gap-4">
+        <span className="flex items-center gap-2.5 text-sm font-semibold">
+          <BrandMark />
+          {PROFILE.appName}
+        </span>
+        {/* Переключатель читает адрес, а эти страницы собираются статикой. */}
+        <Suspense>
+          <LocaleSwitcher compact inSidebar />
+        </Suspense>
+      </div>
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
+        <div className="rounded-xl bg-card p-7 text-card-foreground shadow-[0_24px_60px_-24px_rgb(0_0_0/0.55)] md:p-9">
+          <h1 className="text-2xl font-semibold">{title}</h1>
+          <p className="mb-7 mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
+          {children}
+        </div>
+        {/* Подпись под формой написана для светлого фона — здесь поле тёмное. */}
+        <div className="[&_*]:!text-sidebar-muted">{footer}</div>
+      </main>
     </div>
   );
 }

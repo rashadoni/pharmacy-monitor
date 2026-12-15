@@ -71,11 +71,12 @@ function NavLink({ href, icon: Icon, label, pathname }: {
       className={cn(
         "flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
         active
-          ? "bg-primary text-primary-foreground font-medium"
-          : "text-foreground hover:bg-secondary",
+          ? "bg-sidebar-active text-sidebar-active-foreground font-medium"
+          : "text-sidebar-foreground hover:bg-sidebar-hover",
       )}
+      aria-current={active ? "page" : undefined}
     >
-      <Icon className="h-4 w-4" aria-hidden="true" />
+      <Icon className={cn("h-4 w-4", active && "text-sidebar-active-icon")} aria-hidden="true" />
       {label}
     </Link>
   );
@@ -84,11 +85,28 @@ function NavLink({ href, icon: Icon, label, pathname }: {
 function NavSection({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60">
+      <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-sidebar-muted/70">
         {label}
       </div>
       {children}
     </div>
+  );
+}
+
+/**
+ * Знак аптечного экземпляра (тема graphite): капсула под углом, половина медная.
+ * Рисуется здесь же, без файла: цвета берёт из палитры меню.
+ */
+export function BrandMark({ small = false }: { small?: boolean }) {
+  const size = small ? 22 : 30;
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+      <g transform="rotate(-45 16 16)">
+        <rect x="4" y="10" width="24" height="12" rx="6" className="fill-sidebar-foreground" />
+        <path d="M16 10h6a6 6 0 0 1 0 12h-6z" className="fill-sidebar-active-icon" />
+        <rect x="15.25" y="10" width="1.5" height="12" className="fill-sidebar" />
+      </g>
+    </svg>
   );
 }
 
@@ -106,10 +124,13 @@ export function SideNav() {
   }
 
   return (
-    <nav className="hidden md:flex flex-col w-56 shrink-0 border-r border-border bg-card p-4 gap-3 sticky top-0 h-screen self-start">
-      <div className="px-2 py-3 mb-1">
-        <div className="text-lg font-semibold text-foreground">{t("appName")}</div>
-        <div className="text-xs text-muted-foreground">{t("tagline")}</div>
+    <nav className="hidden md:flex flex-col w-56 shrink-0 border-r border-sidebar-border bg-sidebar p-4 gap-3 sticky top-0 h-screen self-start">
+      <div className="mb-1 flex items-center gap-2.5 px-2 py-3">
+        {PROFILE.theme === "graphite" && <BrandMark />}
+        <div className="min-w-0">
+          <div className="text-lg font-semibold leading-tight text-sidebar-foreground">{t("appName")}</div>
+          <div className="text-xs text-sidebar-muted">{t("tagline")}</div>
+        </div>
       </div>
 
       <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto">
@@ -141,12 +162,12 @@ export function SideNav() {
         </NavSection>
       </div>
 
-      <div className="border-t border-border pt-3 flex flex-col gap-2">
-        <LocaleSwitcher />
+      <div className="border-t border-sidebar-border pt-3 flex flex-col gap-2">
+        <LocaleSwitcher inSidebar />
         <button
           type="button"
           onClick={handleLogout}
-          className="flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm text-destructive transition-colors hover:bg-destructive/10"
+          className="flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-danger transition-colors hover:bg-sidebar-danger/10"
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
           {tAuth("logout")}
@@ -161,9 +182,12 @@ export function MobileHeader() {
   const t = useTranslations("nav");
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 flex min-h-14 items-center justify-between border-b border-border bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden">
-      <span className="truncate pr-2 text-sm font-semibold text-foreground">{t("appName")}</span>
-      <LocaleSwitcher compact />
+    <header className="fixed inset-x-0 top-0 z-40 flex min-h-14 items-center justify-between border-b border-sidebar-border bg-sidebar/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-sidebar/80 md:hidden">
+      <span className="flex min-w-0 items-center gap-2 pr-2">
+        {PROFILE.theme === "graphite" && <BrandMark small />}
+        <span className="truncate text-sm font-semibold text-sidebar-foreground">{t("appName")}</span>
+      </span>
+      <LocaleSwitcher compact inSidebar />
     </header>
   );
 }

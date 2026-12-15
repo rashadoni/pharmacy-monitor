@@ -47,11 +47,12 @@ export type SiteProfile = {
   /** Можно ли в настройках выбрать, чьими глазами показывать цены. */
   viewerSelectable: boolean;
   /**
-   * Свой вид экземпляра: палитра и шрифт — `[data-theme]` в globals.css, меню —
-   * верхней панелью, главная начинается с ответа «где мы дешевле, где дороже».
-   * Пусто — общий вид с боковым меню.
+   * Свой вид экземпляра: палитра и шрифт — `[data-theme]` в globals.css.
+   * «avromed» — кабинет: меню верхней панелью, главная начинается с ответа «где
+   * мы дешевле, где дороже». «graphite» — аптечный: те же страницы и боковое
+   * меню, только своя палитра, шрифт и вход. Пусто — общий вид.
    */
-  theme: "avromed" | null;
+  theme: "avromed" | "graphite" | null;
 };
 
 export const PHARMACY: SiteProfile = {
@@ -73,7 +74,7 @@ export const PHARMACY: SiteProfile = {
   catalogReadOnly: false,
   letters: true,
   viewerSelectable: false,
-  theme: null,
+  theme: "graphite",
 };
 
 export const ELECTRONICS: SiteProfile = {
