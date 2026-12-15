@@ -36,12 +36,15 @@ export function intlLocale(locale: string): string {
 
 /**
  * Chromium числа и время az знает только по имени: пишет «AZN 43.26» и «-2 min».
- * Запись чисел в az та же, что в ru, поэтому кабинет берёт её; слова о времени —
- * `azRelative`. Остальные профили пишут как писали.
+ * Запись чисел в az та же, что в ru, поэтому кабинет Avromed берёт её. Слова о
+ * времени — `azRelative`, у обоих экземпляров со своим видом. Электроника пишет
+ * как писала.
  */
 function numberLocale(locale: string): string {
   return PROFILE.theme === "avromed" && locale === "az" ? "ru-RU" : intlLocale(locale);
 }
+
+const AZ_TIME_BY_HAND = PROFILE.theme !== null;
 
 const AZ_UNITS = { second: "saniyə", minute: "dəqiqə", hour: "saat", day: "gün" } as const;
 
@@ -53,6 +56,14 @@ export function azRelative(value: number, unit: keyof typeof AZ_UNITS): string {
 
 export function formatNumber(value: number, locale: string): string {
   return new Intl.NumberFormat(numberLocale(locale)).format(value);
+}
+
+/** Сумма без знака валюты — для подписей, где валюта уже стоит в единице («₼/ед»). */
+export function formatAmount(value: number, locale: string, digits = 2): string {
+  return new Intl.NumberFormat(numberLocale(locale), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
 }
 
 export function formatClock(value: Date, locale: string): string {
@@ -81,7 +92,7 @@ export function formatRelative(iso: string | null | undefined, locale = "ru"): s
   const diff = d.getTime() - Date.now();
   const abs = Math.abs(diff);
   const relative =
-    PROFILE.theme === "avromed" && locale === "az"
+    AZ_TIME_BY_HAND && locale === "az"
       ? { format: azRelative }
       : new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: "auto" });
   if (abs < 60_000) return relative.format(0, "second");

@@ -2,7 +2,8 @@
 
 // Главная кабинета: сначала ответ «где мы дешевле, где дороже», потом товары, по
 // которым нас обходят. Сайты и Wolt — рядом и раздельно: это разные цены. Числа
-// считает сервер (src/position.py), здесь только вид.
+// считает сервер (src/position.py), здесь только вид. Аптечный экземпляр ставит
+// эту же главную и добавляет к ней своё через `aside`, `notices` и `children`.
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -10,15 +11,35 @@ import { QueryErrorState } from "@/components/query-error-state";
 import { Link } from "@/i18n/navigation";
 import { api, isFullCatalogTrustError, type BeatenRow, type PositionSide } from "@/lib/api";
 import { barShares } from "@/lib/position";
-import { SITES, siteDomain } from "@/lib/site-profile";
+import { PROFILE, SITES, siteDomain } from "@/lib/site-profile";
 import { formatNumber, formatPrice, formatRelative } from "@/lib/utils";
 
-export function PositionHome() {
+// У Avromed углы прямые (--radius 2px); аптечный вид скругляет карточки.
+const ROUNDED = PROFILE.theme === "graphite";
+const CARD = ROUNDED ? "rounded-xl overflow-hidden" : "";
+const BAR = ROUNDED ? "rounded-[3px]" : "";
+
+export function PositionHome({
+  aside,
+  notices,
+  children,
+}: {
+  /** Справа от заголовка: кнопки действий. */
+  aside?: React.ReactNode;
+  /** Под заголовком: предупреждения о данных. */
+  notices?: React.ReactNode;
+  /** После двух площадок. */
+  children?: React.ReactNode;
+} = {}) {
   const t = useTranslations("cabinet");
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const positionQ = useQuery({ queryKey: ["position"], queryFn: api.position });
-  const statusQ = useQuery({ queryKey: ["system-status"], queryFn: api.systemStatus });
+  const statusQ = useQuery({
+    queryKey: ["system-status"],
+    queryFn: api.systemStatus,
+    staleTime: 30_000,
+  });
   const data = positionQ.data;
   // Одна шкала на обе площадки: полоски сравнимы между собой.
   const scale = data ? barShares([...data.sites.rivals, ...data.wolt.rivals]).max : 0;
@@ -26,10 +47,14 @@ export function PositionHome() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold md:text-[1.75rem] md:leading-9">{t("title")}</h1>
-        <p className="max-w-[70ch] text-sm text-muted-foreground">{t("subtitle")}</p>
+      <header className="flex items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold md:text-[1.75rem] md:leading-9">{t("title")}</h1>
+          <p className="max-w-[70ch] text-sm text-muted-foreground">{t("subtitle")}</p>
+        </div>
+        {aside && <div className="shrink-0">{aside}</div>}
       </header>
+      {notices}
 
       {positionQ.isPending && <HomeSkeleton label={tCommon("loading")} />}
       {positionQ.isError && (
@@ -81,7 +106,12 @@ export function PositionHome() {
             side={data.wolt}
             scale={scale}
             heading={t("wolt_heading")}
-            own={t("wolt_own", { name: data.wolt.own_title })}
+            own={
+              // Своей аптеки на Wolt может не быть: тогда рядом стоят цены с сайта.
+              SITES.includes(data.wolt.own)
+                ? t("wolt_own_site", { name: data.wolt.own_title })
+                : t("wolt_own", { name: data.wolt.own_title })
+            }
             href="/wolt"
             linkLabel={t("wolt_link")}
             locale={locale}
@@ -92,6 +122,7 @@ export function PositionHome() {
           </Side>
         </div>
       )}
+      {children}
     </div>
   );
 }
@@ -119,7 +150,7 @@ function Side({
   const n = (value: number) => formatNumber(value, locale);
   const shares = barShares(side.rivals, scale);
   return (
-    <section className="flex min-w-0 flex-col border border-border bg-card">
+    <section className={`flex min-w-0 flex-col border border-border bg-card ${CARD}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pb-4 pt-5">
         <div>
           <h2 className="text-lg font-bold">{heading}</h2>
@@ -179,7 +210,7 @@ function Side({
                       {n(rival.own_cheaper)}
                     </span>
                     <span
-                      className="h-5 shrink-0 bg-success"
+                      className={`h-5 shrink-0 bg-success ${BAR}`}
                       style={{ width: `${shares.rows[index].cheaper * 65}%` }}
                       aria-hidden="true"
                     />
@@ -188,7 +219,7 @@ function Side({
                 <td className="border-l border-foreground/40 py-2.5 align-middle">
                   <div className="flex items-center gap-2">
                     <span
-                      className="h-5 shrink-0 bg-destructive"
+                      className={`h-5 shrink-0 bg-destructive ${BAR}`}
                       style={{ width: `${shares.rows[index].dearer * 65}%` }}
                       aria-hidden="true"
                     />
@@ -277,7 +308,7 @@ function HomeSkeleton({ label }: { label: string }) {
       <span className="sr-only">{label}</span>
       <div className="grid gap-6 xl:grid-cols-2" aria-hidden="true">
         {[0, 1].map((side) => (
-          <div key={side} className="space-y-4 border border-border bg-card p-5">
+          <div key={side} className={`space-y-4 border border-border bg-card p-5 ${CARD}`}>
             <div className="h-6 w-40 animate-pulse bg-muted" />
             {[0, 1, 2, 3, 4].map((line) => (
               <div key={line} className="h-5 w-full animate-pulse bg-muted" />
