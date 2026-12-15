@@ -43,8 +43,15 @@ export default function LoginPage() {
   return (
     <AuthFrame
       icon={Lock}
-      // Со своим видом название уже стоит над формой: заголовок — «Вход».
-      title={PROFILE.theme ? tCabinet("login_title") : PROFILE.appName}
+      // У экземпляров со своим видом название стоит над формой, заголовок —
+      // сам вход: «Вход в кабинет» у Avromed, «Вход» у аптечного.
+      title={
+        PROFILE.theme === "avromed"
+          ? tCabinet("login_title")
+          : PROFILE.theme === "graphite"
+            ? t("title")
+            : PROFILE.appName
+      }
       subtitle={t("password_subtitle")}
       footer={
         <p className="text-center text-xs text-muted-foreground mt-6">

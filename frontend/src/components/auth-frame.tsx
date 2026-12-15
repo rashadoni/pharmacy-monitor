@@ -6,7 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Suspense } from "react";
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { BrandMark } from "@/components/nav";
+import { BrandMark } from "@/components/brand-mark";
 import { CLIENT_SITE, PROFILE, siteTitle } from "@/lib/site-profile";
 
 export function AuthFrame({

@@ -24,7 +24,10 @@ import {
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { BrandMark } from "@/components/brand-mark";
 import { PROFILE, SITES, siteDomain } from "@/lib/site-profile";
+
+const GRAPHITE = PROFILE.theme === "graphite";
 
 const NAV_OVERVIEW = [
   { href: "/overview", key: "overview", icon: TrendingUp },
@@ -85,28 +88,17 @@ function NavLink({ href, icon: Icon, label, pathname }: {
 function NavSection({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-sidebar-muted/70">
+      <div
+        className={cn(
+          "px-3 py-1 text-[10px] font-semibold uppercase tracking-wider",
+          // На тёмном меню graphite подписи плотнее: иначе мелкий текст не читается.
+          GRAPHITE ? "text-sidebar-muted/70" : "text-sidebar-muted/60",
+        )}
+      >
         {label}
       </div>
       {children}
     </div>
-  );
-}
-
-/**
- * Знак аптечного экземпляра (тема graphite): капсула под углом, половина медная.
- * Рисуется здесь же, без файла: цвета берёт из палитры меню.
- */
-export function BrandMark({ small = false }: { small?: boolean }) {
-  const size = small ? 22 : 30;
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
-      <g transform="rotate(-45 16 16)">
-        <rect x="4" y="10" width="24" height="12" rx="6" className="fill-sidebar-foreground" />
-        <path d="M16 10h6a6 6 0 0 1 0 12h-6z" className="fill-sidebar-active-icon" />
-        <rect x="15.25" y="10" width="1.5" height="12" className="fill-sidebar" />
-      </g>
-    </svg>
   );
 }
 
@@ -126,9 +118,11 @@ export function SideNav() {
   return (
     <nav className="hidden md:flex flex-col w-56 shrink-0 border-r border-sidebar-border bg-sidebar p-4 gap-3 sticky top-0 h-screen self-start">
       <div className="mb-1 flex items-center gap-2.5 px-2 py-3">
-        {PROFILE.theme === "graphite" && <BrandMark />}
+        {GRAPHITE && <BrandMark />}
         <div className="min-w-0">
-          <div className="text-lg font-semibold leading-tight text-sidebar-foreground">{t("appName")}</div>
+          <div className={cn("text-lg font-semibold text-sidebar-foreground", GRAPHITE && "leading-tight")}>
+            {t("appName")}
+          </div>
           <div className="text-xs text-sidebar-muted">{t("tagline")}</div>
         </div>
       </div>
@@ -184,7 +178,7 @@ export function MobileHeader() {
   return (
     <header className="fixed inset-x-0 top-0 z-40 flex min-h-14 items-center justify-between border-b border-sidebar-border bg-sidebar/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-sidebar/80 md:hidden">
       <span className="flex min-w-0 items-center gap-2 pr-2">
-        {PROFILE.theme === "graphite" && <BrandMark small />}
+        {GRAPHITE && <BrandMark small />}
         <span className="truncate text-sm font-semibold text-sidebar-foreground">{t("appName")}</span>
       </span>
       <LocaleSwitcher compact inSidebar />

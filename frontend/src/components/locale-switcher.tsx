@@ -6,6 +6,10 @@ import { useSearchParams } from "next/navigation";
 import { localeFlags, localeNames, locales, type Locale } from "@/i18n/config";
 import { useRouter, usePathname } from "@/i18n/navigation";
 import { pathWithSearch } from "@/lib/locale-path";
+import { PROFILE } from "@/lib/site-profile";
+
+// В тёмном меню graphite (шириной 14rem) — коды языков на всю ширину меню.
+const CODES_IN_SIDEBAR = PROFILE.theme === "graphite";
 
 /**
  * Phase 6.1 retry (2026-05-28) — URL-based locale switching без middleware.
@@ -76,7 +80,7 @@ export function LocaleSwitcher({
       className={
         "inline-flex overflow-hidden rounded-md border text-xs " +
         (inSidebar ? "border-sidebar-border" : "border-border") +
-        (inSidebar && !compact ? " w-full [&>button]:flex-1" : "")
+        (CODES_IN_SIDEBAR && inSidebar && !compact ? " w-full [&>button]:flex-1" : "")
       }
       role="group"
       aria-label={t("language")}
@@ -103,7 +107,7 @@ export function LocaleSwitcher({
         >
           <span>{localeFlags[loc]}</span>
           {/* В меню шириной 14rem три полных названия не помещаются: код языка. */}
-          {inSidebar && !compact ? (
+          {CODES_IN_SIDEBAR && inSidebar && !compact ? (
             <span className="uppercase">{loc}</span>
           ) : (
             <span className={compact ? "sr-only" : undefined}>{localeNames[loc]}</span>
