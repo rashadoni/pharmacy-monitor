@@ -36,14 +36,15 @@ export function intlLocale(locale: string): string {
 
 /**
  * Chromium числа и время az знает только по имени: пишет «AZN 43.26» и «-2 min».
- * Запись чисел в az та же, что в ru, поэтому экземпляры со своим видом (Avromed и
- * аптечный) берут её; слова о времени — `azRelative`. Электроника пишет как писала.
+ * Запись чисел в az та же, что в ru, поэтому кабинет Avromed берёт её. Слова о
+ * времени — `azRelative`, у обоих экземпляров со своим видом. Электроника пишет
+ * как писала.
  */
-const AZ_BY_HAND = PROFILE.theme !== null;
-
 function numberLocale(locale: string): string {
-  return AZ_BY_HAND && locale === "az" ? "ru-RU" : intlLocale(locale);
+  return PROFILE.theme === "avromed" && locale === "az" ? "ru-RU" : intlLocale(locale);
 }
+
+const AZ_TIME_BY_HAND = PROFILE.theme !== null;
 
 const AZ_UNITS = { second: "saniyə", minute: "dəqiqə", hour: "saat", day: "gün" } as const;
 
@@ -91,7 +92,7 @@ export function formatRelative(iso: string | null | undefined, locale = "ru"): s
   const diff = d.getTime() - Date.now();
   const abs = Math.abs(diff);
   const relative =
-    AZ_BY_HAND && locale === "az"
+    AZ_TIME_BY_HAND && locale === "az"
       ? { format: azRelative }
       : new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: "auto" });
   if (abs < 60_000) return relative.format(0, "second");
