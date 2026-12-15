@@ -75,7 +75,8 @@ export function LocaleSwitcher({
     <div
       className={
         "inline-flex overflow-hidden rounded-md border text-xs " +
-        (inSidebar ? "border-sidebar-border" : "border-border")
+        (inSidebar ? "border-sidebar-border" : "border-border") +
+        (inSidebar && !compact ? " w-full [&>button]:flex-1" : "")
       }
       role="group"
       aria-label={t("language")}
@@ -101,7 +102,12 @@ export function LocaleSwitcher({
           }
         >
           <span>{localeFlags[loc]}</span>
-          <span className={compact ? "sr-only" : undefined}>{localeNames[loc]}</span>
+          {/* В меню шириной 14rem три полных названия не помещаются: код языка. */}
+          {inSidebar && !compact ? (
+            <span className="uppercase">{loc}</span>
+          ) : (
+            <span className={compact ? "sr-only" : undefined}>{localeNames[loc]}</span>
+          )}
         </button>
       ))}
     </div>
