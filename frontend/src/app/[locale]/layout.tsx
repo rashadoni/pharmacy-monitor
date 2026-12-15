@@ -40,7 +40,9 @@ export const viewport: Viewport = {
   themeColor:
     PROFILE.theme === "avromed"
       ? "#2b2f83"
-      : [
+      : PROFILE.theme === "graphite"
+        ? "#221e1b"
+        : [
           { media: "(prefers-color-scheme: light)", color: "#ffffff" },
           { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
         ],

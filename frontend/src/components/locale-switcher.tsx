@@ -6,6 +6,10 @@ import { useSearchParams } from "next/navigation";
 import { localeFlags, localeNames, locales, type Locale } from "@/i18n/config";
 import { useRouter, usePathname } from "@/i18n/navigation";
 import { pathWithSearch } from "@/lib/locale-path";
+import { PROFILE } from "@/lib/site-profile";
+
+// В тёмном меню graphite (шириной 14rem) — коды языков на всю ширину меню.
+const CODES_IN_SIDEBAR = PROFILE.theme === "graphite";
 
 /**
  * Phase 6.1 retry (2026-05-28) — URL-based locale switching без middleware.
@@ -20,8 +24,11 @@ import { pathWithSearch } from "@/lib/locale-path";
 export function LocaleSwitcher({
   compact = false,
   onBar = false,
+  inSidebar = false,
 }: {
   compact?: boolean;
+  /** В боковом меню и шапке телефона: цвета меню (у темы graphite оно тёмное). */
+  inSidebar?: boolean;
   /** На цветной верхней панели: коды языков без флагов. */
   onBar?: boolean;
 }) {
@@ -70,7 +77,11 @@ export function LocaleSwitcher({
 
   return (
     <div
-      className="inline-flex overflow-hidden rounded-md border border-border text-xs"
+      className={
+        "inline-flex overflow-hidden rounded-md border text-xs " +
+        (inSidebar ? "border-sidebar-border" : "border-border") +
+        (CODES_IN_SIDEBAR && inSidebar && !compact ? " w-full [&>button]:flex-1" : "")
+      }
       role="group"
       aria-label={t("language")}
     >
@@ -85,13 +96,22 @@ export function LocaleSwitcher({
           className={
             "flex min-h-11 items-center justify-center gap-1 py-1.5 transition-colors md:min-h-8 " +
             (compact ? "min-w-11 px-2 " : "px-3 ") +
-            (loc === current
-              ? "bg-primary text-primary-foreground font-semibold"
-              : "bg-card text-muted-foreground hover:bg-secondary")
+            (inSidebar
+              ? loc === current
+                ? "bg-sidebar-active text-sidebar-active-foreground font-semibold"
+                : "bg-sidebar text-sidebar-muted hover:bg-sidebar-hover"
+              : loc === current
+                ? "bg-primary text-primary-foreground font-semibold"
+                : "bg-card text-muted-foreground hover:bg-secondary")
           }
         >
           <span>{localeFlags[loc]}</span>
-          <span className={compact ? "sr-only" : undefined}>{localeNames[loc]}</span>
+          {/* В меню шириной 14rem три полных названия не помещаются: код языка. */}
+          {CODES_IN_SIDEBAR && inSidebar && !compact ? (
+            <span className="uppercase">{loc}</span>
+          ) : (
+            <span className={compact ? "sr-only" : undefined}>{localeNames[loc]}</span>
+          )}
         </button>
       ))}
     </div>

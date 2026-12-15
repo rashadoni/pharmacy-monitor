@@ -53,7 +53,9 @@ export default async function DashboardLayout({
   }
 
   return (
-    <div className="flex min-h-screen">
+    // Полоса под меню во всю высоту: меню прилипает к верху окна, а у темы
+    // graphite оно тёмное — без полосы под ним на длинной странице был бы просвет.
+    <div className="flex min-h-screen md:bg-[linear-gradient(to_right,hsl(var(--sidebar))_14rem,transparent_14rem)]">
       {skipLink}
       <SideNav />
       <MobileHeader />

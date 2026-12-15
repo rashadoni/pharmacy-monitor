@@ -25,11 +25,14 @@ import {
 } from "@/lib/api";
 import { PROFILE, SITES, siteTitle } from "@/lib/site-profile";
 
-// Цвет — по месту сайта в профиле: клиент первым (синий), дальше конкуренты.
-// В кабинете со своей темой зелёный и красный значат цену, поэтому здесь их нет.
-const SITE_PALETTE = PROFILE.theme
-  ? (["#2b2f83", "#4fa3b8", "#b9791a"] as const)
-  : (["#3b82f6", "#22c55e", "#f59e0b"] as const);
+// Цвет — по месту сайта в профиле: клиент первым, дальше конкуренты.
+// В экземпляре со своей темой зелёный и красный значат цену, поэтому здесь их нет.
+const SITE_PALETTE =
+  PROFILE.theme === "avromed"
+    ? (["#2b2f83", "#4fa3b8", "#b9791a"] as const)
+    : PROFILE.theme === "graphite"
+      ? (["#a5522a", "#3f5f78", "#8a7636"] as const)
+      : (["#3b82f6", "#22c55e", "#f59e0b"] as const);
 const SITE_COLORS: Record<string, string> = Object.fromEntries(
   SITES.map((site, position) => [site, SITE_PALETTE[position % SITE_PALETTE.length]]),
 );
@@ -127,7 +130,7 @@ function BrandShareSection() {
               <Bar
                 key={site}
                 dataKey={site}
-                name={PROFILE.theme ? siteTitle(site) : site}
+                name={PROFILE.theme === "avromed" ? siteTitle(site) : site}
                 stackId="a"
                 fill={SITE_COLORS[site]}
               />

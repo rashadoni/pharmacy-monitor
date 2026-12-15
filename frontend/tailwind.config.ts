@@ -42,6 +42,17 @@ const config: Config = {
         },
         success: { DEFAULT: "hsl(var(--success))", foreground: "hsl(var(--success-foreground))" },
         warning: { DEFAULT: "hsl(var(--warning))", foreground: "hsl(var(--warning-foreground))" },
+        sidebar: {
+          DEFAULT: "hsl(var(--sidebar))",
+          foreground: "hsl(var(--sidebar-foreground))",
+          muted: "hsl(var(--sidebar-muted))",
+          hover: "hsl(var(--sidebar-hover))",
+          active: "hsl(var(--sidebar-active))",
+          "active-foreground": "hsl(var(--sidebar-active-foreground))",
+          "active-icon": "hsl(var(--sidebar-active-icon))",
+          border: "hsl(var(--sidebar-border))",
+          danger: "hsl(var(--sidebar-danger))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
