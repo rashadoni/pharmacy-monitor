@@ -98,6 +98,7 @@ function RivalGroup({
   rivals: Rival[];
   updated: (rival: Rival) => string | null;
 }) {
+  const t = useTranslations("overview");
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
