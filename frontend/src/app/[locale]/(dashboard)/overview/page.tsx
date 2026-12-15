@@ -90,13 +90,14 @@ function TodayActions({ limit }: { limit: number }) {
     queryKey: ["roi-recommendations", viewerSite, locale],
     queryFn: () => api.roiRecommendations(viewerSite, locale),
   });
-  const items = recommendationsQ.data?.items ?? [];
+  // «Конкурент дешевле» уже стоит выше, в списке «Здесь нас обходят»: здесь — остальное.
+  const items = (recommendationsQ.data?.items ?? []).filter((a) => a.type !== "undercut");
   const shown = all ? items.slice(0, 10) : items.slice(0, limit);
   return (
     <section aria-labelledby="today-actions" className="space-y-3">
       <div>
         <h2 id="today-actions" className="text-lg font-bold">
-          {t("today_actions")}
+          {t("home_actions_title")}
         </h2>
         {recommendationsQ.data?.provenance.run_id != null && (
           <p className="text-xs text-muted-foreground">
@@ -116,7 +117,7 @@ function TodayActions({ limit }: { limit: number }) {
         </div>
       )}
       {recommendationsQ.data && items.length === 0 && (
-        <div className="text-sm text-muted-foreground">{t("no_actions")}</div>
+        <div className="text-sm text-muted-foreground">{t("home_actions_none")}</div>
       )}
       <div className="space-y-2">
         {shown.map((a, i) => (
