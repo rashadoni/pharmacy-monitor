@@ -21,7 +21,9 @@ import { formatNumber, formatPrice, formatRelative } from "@/lib/utils";
 type Rival = PositionSide["rivals"][number];
 type Platform = "site" | "wolt";
 
-const BEATEN_ROWS = 10;
+// Сервер отдаёт по восемь строк на площадку (src/position.py, BEATEN_LIMIT): больше
+// восьми из объединения могли бы оказаться не самыми большими разницами.
+const BEATEN_ROWS = 8;
 
 export function PriceScoreboard({ status }: { status?: SystemStatus }) {
   const t = useTranslations("overview");
@@ -146,9 +148,17 @@ function RivalCard({ rival, updated }: { rival: Rival; updated: string | null })
       : rival.own_dearer > rival.own_cheaper
         ? { text: t("verdict_they"), tone: "text-destructive" }
         : { text: t("verdict_even"), tone: "text-muted-foreground" };
+  if (total === 0) {
+    return (
+      <article className="flex h-full flex-col rounded-xl border border-border bg-card p-5">
+        <h3 className="font-semibold">{rival.title}</h3>
+        <p className="mt-1 text-sm text-muted-foreground">{tCabinet("no_pairs")}</p>
+      </article>
+    );
+  }
   const parts = [
     { value: rival.own_cheaper, label: t("legend_cheaper"), bar: "bg-success", text: "text-success" },
-    { value: rival.same_price, label: t("legend_same"), bar: "bg-border", text: "text-foreground" },
+    { value: rival.same_price, label: t("legend_same"), bar: "bg-muted-foreground/35", text: "text-foreground" },
     { value: rival.own_dearer, label: t("legend_dearer"), bar: "bg-destructive", text: "text-destructive" },
   ];
   return (
@@ -197,8 +207,8 @@ function BeatenTable({ rows }: { rows: { row: BeatenRow; platform: Platform }[] 
           {tCabinet("beaten_none")}
         </p>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <table className="w-full text-sm">
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="w-full text-sm" aria-labelledby="beaten-title">
             <thead className="bg-secondary/60 text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="px-4 py-2.5 text-left font-medium">{t("col_product")}</th>
@@ -209,12 +219,12 @@ function BeatenTable({ rows }: { rows: { row: BeatenRow; platform: Platform }[] 
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.map(({ row, platform }) => {
+              {rows.map(({ row, platform }, index) => {
                 const tag = platform === "site" ? t("platform_site") : t("platform_wolt");
                 return (
-                  <tr key={`${platform}|${row.name}|${row.rival}`}>
+                  <tr key={`${platform}|${row.id ?? row.own_url ?? row.name}|${index}`}>
                     <td className="px-4 py-3 align-top">
-                      <span className="break-words">{row.name}</span>
+                      <span className="[overflow-wrap:anywhere]">{row.name}</span>
                       {row.per_unit && (
                         <span className="block text-xs text-muted-foreground">{tCabinet("per_unit")}</span>
                       )}
