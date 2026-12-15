@@ -334,11 +334,37 @@ def test_renamed_card_is_not_separated(db_session, december):
 
 
 def test_card_without_any_prior_proof_is_not_separated(db_session, december):
+    """Still trusted (its stored source says DDP), but no DDP observation backs it."""
     cards, source = december
     db_session.query(storage.OfferObservation).filter_by(product_id=cards["sintomisin"].id).delete()
+    cards["sintomisin"].availability_source = m._PHARMONLINE_DDP_AVAILABILITY_SOURCE
     db_session.commit()
     metrics = _plan_metrics(db_session, source)
-    assert metrics["identity_conflict_unresolved"] >= 1
+    assert metrics["identity_conflict_separations_ready"] == 1  # Kalsimiks only
+    assert metrics["identity_conflict_unresolved"] == 1
+    assert not m._pharmonline_public_api_reconciliation_is_safe(metrics)
+
+
+def test_ddp_card_with_a_new_id_is_left_to_a_human(db_session):
+    """DDP history proves a move of the same ID only.
+
+    After an ID change nothing but the archive would still name the old ID,
+    and the old ID coming back would be admitted as a brand-new product.
+    """
+    cards = _seed(db_session)
+    cards["slug_row"].url = "https://pharmonline.az/product/unrelated-slug-row"
+    db_session.commit()
+    moved = _source()
+    _isolate(db_session, moved)
+    _apply(db_session, moved)
+    recoded = _source(
+        sintomisin=replace(_api(5, SLUG_ROW_ID, name=SINTOMISIN), external_id=_meteor_id(9005))
+    )
+    _, partition, _, _ = _isolate(db_session, recoded)
+    assert partition["isolated_count"] == 1
+    metrics = _plan_metrics(db_session, recoded)
+    assert metrics["identity_conflict_separations_ready"] == 0
+    assert metrics["identity_conflict_unresolved"] == 1
     assert not m._pharmonline_public_api_reconciliation_is_safe(metrics)
 
 
@@ -432,3 +458,77 @@ def test_separated_replacement_is_not_separated_again(db_session, december):
     assert metrics["identity_conflict_cases"] == 1
     assert metrics["identity_conflict_unresolved"] == 1
     assert not m._pharmonline_public_api_reconciliation_is_safe(metrics)
+
+
+def test_separated_replacement_with_ddp_history_is_not_separated_again(db_session, december):
+    """DDP observations on a replacement (a DDP scrape from the dashboard) prove nothing:
+    the decision made it, and the plan must not promise what apply cannot keep."""
+    cards, source = december
+    _apply(db_session, source)
+    row = _by_product(db_session)[cards["sintomisin"].id]
+    run = db_session.scalar(select(storage.Run).order_by(storage.Run.id))
+    db_session.add(
+        storage.OfferObservation(
+            tenant_id=1,
+            run_id=run.id,
+            product_id=row.current_product_id,
+            availability_source=m._PHARMONLINE_DDP_AVAILABILITY_SOURCE,
+        )
+    )
+    db_session.commit()
+    m._verify_pharmonline_public_api_identities(db_session, source, tenant_id=1)
+    again = _december(sintomisin=_api(5, "sintomisin-10-25-qr-v3", name=SINTOMISIN))
+    _, partition, _, _ = _isolate(db_session, again)
+    assert partition["isolated_count"] == 1
+    metrics = _plan_metrics(db_session, again)
+    assert metrics["identity_conflict_separations_ready"] == 0
+    assert metrics["identity_conflict_unresolved"] == 1
+    assert not m._pharmonline_public_api_reconciliation_is_safe(metrics)
+
+
+def test_superseded_separation_authenticates_nothing(db_session, december):
+    cards, source = december
+    _apply(db_session, source)
+    row = _by_product(db_session)[cards["sintomisin"].id]
+    row.case_last_run_id = row.case_last_run_id + 999
+    db_session.commit()
+    products = db_session.scalars(select(storage.Product)).all()
+    retired, replacements, _links = resolution.valid_separations(
+        db_session, {p.id: p for p in products}, tenant_id=1
+    )
+    assert cards["sintomisin"].id not in retired
+    assert _meteor_id(5) not in replacements
+    assert cards["kalsimiks_replacement"].id in retired  # the other row is untouched
+
+
+@pytest.mark.parametrize(
+    "tamper", ["row_deleted", "retirement_deleted", "retirement_url", "ddp_added", "unarchived"]
+)
+def test_tampered_chain_refuses_the_next_catalog(db_session, december, tamper):
+    cards, source = december
+    _apply(db_session, source)
+    chained = cards["kalsimiks_replacement"]
+    row = _by_product(db_session)[chained.id]
+    model = storage.PharmonlinePublicAPIIdentityRetirement
+    prior = db_session.scalar(select(model).where(model.replacement_product_id == chained.id))
+    if tamper == "row_deleted":
+        db_session.delete(row)
+    elif tamper == "retirement_deleted":
+        db_session.delete(prior)
+    elif tamper == "retirement_url":
+        prior.public_api_canonical_url = "https://pharmonline.az/product/x-elsewhere"
+    elif tamper == "ddp_added":
+        run = db_session.scalar(select(storage.Run).order_by(storage.Run.id))
+        db_session.add(
+            storage.OfferObservation(
+                tenant_id=1,
+                run_id=run.id,
+                product_id=chained.id,
+                availability_source=m._PHARMONLINE_DDP_AVAILABILITY_SOURCE,
+            )
+        )
+    else:
+        chained.external_id = prior.public_api_external_id
+    db_session.commit()
+    with pytest.raises(m.PharmonlinePublicAPIIdentityError):
+        m._verify_pharmonline_public_api_identities(db_session, source, tenant_id=1)

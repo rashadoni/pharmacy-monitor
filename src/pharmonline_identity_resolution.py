@@ -380,12 +380,19 @@ def _archive_marker_ok(product) -> bool:
     )
 
 
-def _separation_prior(session, product, *, external_id: str):
+def _separation_prior(session, product, *, external_id: str, kind: str):
     """What made ``product`` trusted before its case, when that is not an admission.
 
     Exactly one of: DDP history (observations from the historic DDP scrape)
     or being the replacement of one retirement that introduced ``external_id``.
     Any other audit edge leaves the case to v1 or to a human.
+
+    DDP history proves only a move of the same native ID
+    (``SEPARATE_URL_KIND``): after an ID change nothing but the archived row
+    would still name the old ID, and a returning old ID would be admitted as
+    a brand-new product. A Product that a decision made current is the
+    product of that decision, not of DDP history: only the chain's own v1
+    retirement decision may name it.
     """
     from src import main as core
     from src import pharmonline_identity_recovery as recovery
@@ -433,13 +440,29 @@ def _separation_prior(session, product, *, external_id: str):
         )
         is not None
     )
+    made_current = (
+        session.scalars(
+            select(_Resolution)
+            .where(_Resolution.current_product_id == product.id)
+            .where(_Resolution.product_id != product.id)
+            .execution_options(populate_existing=True)
+        ).all()
+        if available(session)
+        else []
+    )
     if not retirements:
-        return (_PRIOR_DDP, 0) if ddp else None
+        if not ddp or made_current or kind != SEPARATE_URL_KIND:
+            return None
+        return (_PRIOR_DDP, 0)
     if (
         ddp
         or len(retirements) != 1
         or retirements[0].replacement_product_id != product.id
         or str(retirements[0].public_api_external_id) != external_id
+        or any(
+            row.decision != RETIRED or row.product_id != retirements[0].legacy_product_id
+            for row in made_current
+        )
     ):
         return None
     return (_PRIOR_RETIREMENT, retirements[0].id)
@@ -478,6 +501,17 @@ def _only_proof_is_the_decision(session, product) -> bool:
         ):
             return False
     return True
+
+
+def _case_pairs(session, case_id):
+    return {
+        (str(variant.external_id), variant.canonical_url)
+        for variant in session.scalars(
+            select(_Variant)
+            .where(_Variant.conflict_id == case_id)
+            .execution_options(populate_existing=True)
+        )
+    }
 
 
 def valid_separations(session, products_by_id, *, tenant_id):
@@ -536,6 +570,9 @@ def valid_separations(session, products_by_id, *, tenant_id):
             or case is None
             or product.id == current.id
             or case.product_id != product.id
+            or row.case_last_run_id != case.last_run_id
+            or row.variant_set_sha256 != variant_digest(_case_pairs(session, case.id))
+            or product.identity_conflicted
             or case.tenant_id != tenant_id
             or row.tenant_id != tenant_id
             or product.tenant_id != tenant_id
@@ -551,7 +588,8 @@ def valid_separations(session, products_by_id, *, tenant_id):
             or not _only_proof_is_the_decision(session, current)
         ):
             continue
-        prior = _separation_prior(session, product, external_id=legacy_id)
+        kind = SEPARATE_URL_KIND if legacy_id == public_id else SEPARATE_ID_KIND
+        prior = _separation_prior(session, product, external_id=legacy_id, kind=kind)
         if prior is None:
             continue
         structural.append((row, product, current, public_id, public_url, prior))
@@ -683,7 +721,7 @@ def separation_action(
     trusted = trusted_by_id.get(old_id)
     if trusted is None or trusted.id != legacy.id:
         return None
-    prior = _separation_prior(session, legacy, external_id=old_id)
+    prior = _separation_prior(session, legacy, external_id=old_id, kind=action_kind)
     if prior is None:
         return None
     archived = separation_archived_id(legacy.id, old_id)
@@ -1066,7 +1104,7 @@ def _apply_separation(session, core, recovery, action, legacy, products, state, 
     new_id, new_url = action.public_api_external_id, action.public_api_canonical_url
     if str(legacy.external_id) != old_id or _canonical(legacy.url) != old_url:
         raise changed()
-    prior = _separation_prior(session, legacy, external_id=old_id)
+    prior = _separation_prior(session, legacy, external_id=old_id, kind=action.retirement_kind)
     tolerated = (
         _tolerated_rows(products, legacy, old_url)
         if action.retirement_kind == SEPARATE_URL_KIND
@@ -1153,14 +1191,24 @@ def apply_resolutions(
     pending = state.pending_by_product
     proof = dict(
         tenant_id=tenant_id,
-        proof_version=PROOF_VERSION,
         source_manifest_sha256=source_manifest_sha256,
         catalog_fingerprint_sha256=catalog_fingerprint_sha256,
         source_transport=source_transport,
         preflight_run_ref=preflight_run_ref,
     )
 
-    def record(action, case, decision, *, product, current, legacy_external_id, evidence, **extra):
+    def record(
+        action,
+        case,
+        decision,
+        *,
+        product,
+        current,
+        legacy_external_id,
+        evidence,
+        proof_version=PROOF_VERSION,
+        **extra,
+    ):
         session.add(
             _Resolution(
                 conflict_id=case.id,
@@ -1173,7 +1221,9 @@ def apply_resolutions(
                 public_api_canonical_url=action.public_api_canonical_url,
                 variant_set_sha256=variant_digest(state.variants[case.id]),
                 evidence_sha256=evidence,
-                **{**proof, **extra},
+                **proof,
+                proof_version=proof_version,
+                **extra,
             )
         )
         product.identity_conflicted = False
