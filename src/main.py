@@ -1090,7 +1090,7 @@ def _pharmonline_public_api_reconciliation_plan(
         tenant_id=tenant_id,
     )
     # Pending isolation cases are closed only by an explicit reviewed decision
-    # (retirement v1 or a shadow archive). Without the opt-in no other action
+    # (retirement v1, a shadow archive or a v2 separation). Without the opt-in no other action
     # may touch them: an older plan is not a way to lift isolation.
     conflict_index = identity_resolution.plan_index(session, all_site_products)
 
@@ -1143,6 +1143,7 @@ def _pharmonline_public_api_reconciliation_plan(
         "identity_conflict_retirements_ready": 0,
         "identity_conflict_shadows_ready": 0,
         "identity_conflict_confirmations_ready": 0,
+        "identity_conflict_separations_ready": 0,
         "identity_conflict_pending": 0,
         "identity_conflict_unresolved": 0,
         "identity_conflict_record_conflict": int(conflict_index.broken),
@@ -1173,6 +1174,12 @@ def _pharmonline_public_api_reconciliation_plan(
             elif resolution_action.retirement_kind == identity_resolution.CONFIRM_KIND:
                 quarantines.append(resolution_action)
                 metrics["identity_conflict_confirmations_ready"] += 1
+            elif resolution_action.retirement_kind in identity_resolution.SEPARATION_KINDS:
+                # A separation is a retirement without a v1 ledger: it is
+                # counted with retirements so the catalog baseline sums stay.
+                quarantines.append(resolution_action)
+                metrics["identity_retirements_ready"] += 1
+                metrics["identity_conflict_separations_ready"] += 1
             else:
                 quarantines.append(resolution_action)
                 metrics["identity_retirements_ready"] += 1
@@ -1609,7 +1616,7 @@ def _apply_pharmonline_public_api_reconciliation(
             [
                 action
                 for action in retirements
-                if action.retirement_kind not in identity_resolution.DECISION_ONLY_KINDS
+                if action.retirement_kind not in identity_resolution.RESOLUTION_ONLY_KINDS
             ],
             results,
             tenant_id=tenant_id,
