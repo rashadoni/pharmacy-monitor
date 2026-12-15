@@ -192,11 +192,20 @@ def test_apply_separates_and_keeps_every_historical_row(db_session, december):
     assert len(after_retirements) == len(before_retirements) + 1
     decisions = _by_product(db_session)
     assert decisions[cards["amoksisillin"].id].decision == resolution.RETIRED
+    # The prior proof is anchored in the row: NULL = DDP history, else the chain's retirement.
+    assert decisions[cards["sintomisin"].id].retirement_id is None
+    assert before_retirements and decisions[cards["kalsimiks_replacement"].id].retirement_id == (
+        db_session.scalar(
+            select(storage.PharmonlinePublicAPIIdentityRetirement.id).where(
+                storage.PharmonlinePublicAPIIdentityRetirement.replacement_product_id
+                == cards["kalsimiks_replacement"].id
+            )
+        )
+    )
     for key in ("sintomisin", "kalsimiks_replacement"):
         row = decisions[cards[key].id]
         assert row.decision == resolution.SEPARATED
         assert row.proof_version == resolution.SEPARATION_PROOF_VERSION
-        assert row.retirement_id is None
         product = cards[key]
         assert product.external_id == row.archived_external_id
         assert product.external_id.startswith("pharmonline-retired-")
@@ -501,9 +510,7 @@ def test_superseded_separation_authenticates_nothing(db_session, december):
     assert cards["kalsimiks_replacement"].id in retired  # the other row is untouched
 
 
-@pytest.mark.parametrize(
-    "tamper", ["row_deleted", "retirement_deleted", "retirement_url", "ddp_added", "unarchived"]
-)
+@pytest.mark.parametrize("tamper", ["row_deleted", "anchor_cleared", "anchor_moved", "unarchived"])
 def test_tampered_chain_refuses_the_next_catalog(db_session, december, tamper):
     cards, source = december
     _apply(db_session, source)
@@ -513,22 +520,33 @@ def test_tampered_chain_refuses_the_next_catalog(db_session, december, tamper):
     prior = db_session.scalar(select(model).where(model.replacement_product_id == chained.id))
     if tamper == "row_deleted":
         db_session.delete(row)
-    elif tamper == "retirement_deleted":
-        db_session.delete(prior)
-    elif tamper == "retirement_url":
-        prior.public_api_canonical_url = "https://pharmonline.az/product/x-elsewhere"
-    elif tamper == "ddp_added":
-        run = db_session.scalar(select(storage.Run).order_by(storage.Run.id))
-        db_session.add(
-            storage.OfferObservation(
-                tenant_id=1,
-                run_id=run.id,
-                product_id=chained.id,
-                availability_source=m._PHARMONLINE_DDP_AVAILABILITY_SOURCE,
-            )
+    elif tamper == "anchor_cleared":
+        row.retirement_id = None  # would read as a DDP prior, which an ID change cannot have
+    elif tamper == "anchor_moved":
+        other = db_session.scalar(
+            select(model).where(model.id != prior.id).order_by(model.id.desc())
         )
+        row.retirement_id = other.id
     else:
         chained.external_id = prior.public_api_external_id
     db_session.commit()
     with pytest.raises(m.PharmonlinePublicAPIIdentityError):
         m._verify_pharmonline_public_api_identities(db_session, source, tenant_id=1)
+
+
+def test_later_ddp_rows_do_not_reopen_a_closed_chain(db_session, december):
+    """Verification checks the anchored prior only: an unrelated later write
+    (a DDP scrape from the dashboard) must not refuse the whole catalog."""
+    cards, source = december
+    _apply(db_session, source)
+    run = db_session.scalar(select(storage.Run).order_by(storage.Run.id))
+    db_session.add(
+        storage.OfferObservation(
+            tenant_id=1,
+            run_id=run.id,
+            product_id=cards["kalsimiks_replacement"].id,
+            availability_source=m._PHARMONLINE_DDP_AVAILABILITY_SOURCE,
+        )
+    )
+    db_session.commit()
+    m._verify_pharmonline_public_api_identities(db_session, source, tenant_id=1)

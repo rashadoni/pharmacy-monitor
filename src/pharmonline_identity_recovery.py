@@ -3,7 +3,7 @@
 This is separation, never continuity: historical rows and their admission stay
 on the old Product. A distinct Product starts empty. Only a manual, SHA-bound
 Decodo plan may create the append-only ledger that authenticates it. There is
-no automatic recovery, chained retirement, or generic native-ID overwrite. (A
+no automatic recovery, chained v1 retirement, or generic native-ID overwrite. (A
 replacement may later be archived by a reviewed isolation separation,
 ``pharmonline_identity_resolution.SEPARATED``; that is not a retirement record.)
 """

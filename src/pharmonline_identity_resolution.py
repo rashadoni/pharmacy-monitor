@@ -280,10 +280,10 @@ def _decision_invalid_reason(session, row, state, products_by_id, retired) -> st
             return "shadow"
     elif row.decision == SEPARATED:
         # ``valid_separations`` (through ``retired``) checks the archive, the
-        # move and both Products; a row it rejects leaves its Product out.
+        # move, the anchored prior proof and both Products; a row it rejects
+        # leaves its Product out.
         if (
-            row.retirement_id is not None
-            or row.archived_external_id
+            row.archived_external_id
             != separation_archived_id(product.id, str(row.legacy_external_id))
             or product.id == current.id
             or product.id not in retired
@@ -503,7 +503,45 @@ def _only_proof_is_the_decision(session, product) -> bool:
     return True
 
 
+def _anchored_prior(session, row, product, *, legacy_external_id: str, kind: str):
+    """The prior proof a separation recorded, re-checked as an anchor only.
+
+    The plan refuses ambiguity (``_separation_prior``); at verify time only the
+    recorded anchor must still hold, so an unrelated later write (a DDP
+    observation, a new decision) cannot turn a closed case into a refusal of
+    the whole catalog. ``retirement_id`` names the chain's retirement; NULL
+    means DDP history, which proves a same-ID address move only.
+    """
+    from src import main as core
+
+    if row.retirement_id is not None:
+        retirement = session.get(storage.PharmonlinePublicAPIIdentityRetirement, row.retirement_id)
+        if (
+            retirement is None
+            or retirement.tenant_id != row.tenant_id
+            or retirement.replacement_product_id != product.id
+            or str(retirement.public_api_external_id) != legacy_external_id
+        ):
+            return None
+        return (_PRIOR_RETIREMENT, retirement.id)
+    if kind != SEPARATE_URL_KIND:
+        return None
+    ddp = session.scalar(
+        select(storage.OfferObservation.id)
+        .where(
+            storage.OfferObservation.product_id == product.id,
+            storage.OfferObservation.availability_source
+            == core._PHARMONLINE_DDP_AVAILABILITY_SOURCE,
+        )
+        .limit(1)
+    )
+    return (_PRIOR_DDP, 0) if ddp is not None else None
+
+
 def _case_pairs(session, case_id):
+    # A copy of ``load_case_state``'s "still the current decision" rule:
+    # ``valid_separations`` must not call ``load_case_state`` (it would recurse
+    # through ``_retired_product_ids`` -> ``recovery.valid_state``).
     return {
         (str(variant.external_id), variant.canonical_url)
         for variant in session.scalars(
@@ -551,7 +589,6 @@ def valid_separations(session, products_by_id, *, tenant_id):
             or by_current[row.current_product_id] != 1
             or row.proof_version != SEPARATION_PROOF_VERSION
             or row.source_transport != "decodo"
-            or row.retirement_id is not None
             or not all(
                 _SHA_RE.fullmatch(value or "")
                 for value in (
@@ -589,7 +626,7 @@ def valid_separations(session, products_by_id, *, tenant_id):
         ):
             continue
         kind = SEPARATE_URL_KIND if legacy_id == public_id else SEPARATE_ID_KIND
-        prior = _separation_prior(session, product, external_id=legacy_id, kind=kind)
+        prior = _anchored_prior(session, row, product, legacy_external_id=legacy_id, kind=kind)
         if prior is None:
             continue
         structural.append((row, product, current, public_id, public_url, prior))
@@ -1095,7 +1132,9 @@ def _shadow_action(
 
 
 def _apply_separation(session, core, recovery, action, legacy, products, state, changed, tenant_id):
-    """Archive the case Product and create the empty current one; return it.
+    """Archive the case Product and create the empty current one.
+
+    Returns the new Product and the prior proof the decision row anchors.
 
     The plan was recomputed under row locks in this same transaction and its
     manifest matched the approved one; these checks only refuse drift.
@@ -1137,7 +1176,7 @@ def _apply_separation(session, core, recovery, action, legacy, products, state, 
     session.add(replacement)
     session.flush()
     products.append(replacement)
-    return replacement
+    return replacement, prior
 
 
 def apply_resolutions(
@@ -1291,7 +1330,7 @@ def apply_resolutions(
             closed.add(case.id)
             continue
         if action.retirement_kind in SEPARATION_KINDS:
-            replacement = _apply_separation(
+            replacement, prior = _apply_separation(
                 session, core, recovery, action, legacy, products, state, changed, tenant_id
             )
             by_id[replacement.id] = replacement
@@ -1305,6 +1344,7 @@ def apply_resolutions(
                 evidence=action.conflict_evidence_sha256,
                 archived_external_id=str(legacy.external_id),
                 proof_version=SEPARATION_PROOF_VERSION,
+                retirement_id=prior[1] if prior[0] == _PRIOR_RETIREMENT else None,
             )
             closed.add(case.id)
             continue
