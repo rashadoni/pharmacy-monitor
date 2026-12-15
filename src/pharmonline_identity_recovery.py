@@ -3,7 +3,9 @@
 This is separation, never continuity: historical rows and their admission stay
 on the old Product. A distinct Product starts empty. Only a manual, SHA-bound
 Decodo plan may create the append-only ledger that authenticates it. There is
-no automatic recovery, chained retirement, or generic native-ID overwrite.
+no automatic recovery, chained v1 retirement, or generic native-ID overwrite. (A
+replacement may later be archived by a reviewed isolation separation,
+``pharmonline_identity_resolution.SEPARATED``; that is not a retirement record.)
 """
 
 from __future__ import annotations
@@ -197,6 +199,14 @@ def valid_state(session, products, *, tenant_id):
             populate_existing=True
         )
     ).all()
+    from src import pharmonline_identity_resolution as resolution
+
+    # A reviewed separation may archive a retirement replacement (a chain the
+    # v1 ledger forbids). That retirement stays valid with the archived ID, and
+    # its replacement is then retired instead of current.
+    separated, separated_replacements, separated_links = resolution.valid_separations(
+        session, by_id, tenant_id=tenant_id
+    )
     retired, replacements, conflicts = set(), {}, 0
     for record in records:
         if (
@@ -241,7 +251,7 @@ def valid_state(session, products, *, tenant_id):
             and old.offer_quantity is None
             and old.availability_run_id is None
             and old.availability_observed_at is not None
-            and new.external_id == new_id
+            and (new.external_id == new_id or new.id in separated_links)
             and m._canonical_pharmonline_product_url(new.url) == new_url
         )
         admission = None
@@ -281,12 +291,18 @@ def valid_state(session, products, *, tenant_id):
             conflicts += 1
             continue
         retired.add(old.id)
-        replacements[new_id] = new
+        if new.id not in separated_links:
+            replacements[new_id] = new
+    for public_id, product in separated_replacements.items():
+        if public_id in replacements:
+            conflicts += 1
+            continue
+        replacements[public_id] = product
     # A never-observed shadow archived by a reviewed isolation decision carries
-    # the same marker; only that decision may authenticate it.
-    from src import pharmonline_identity_resolution as resolution
-
+    # the same marker; only that decision may authenticate it. A separated
+    # case Product likewise only by its separation.
     retired |= marked & resolution.valid_shadow_product_ids(session, by_id, tenant_id=tenant_id)
+    retired |= marked & separated
     conflicts += len(marked - retired)
     return retired, replacements, conflicts
 
