@@ -12,14 +12,14 @@
 //
 // Этот модуль без React: его импортирует и сервер (i18n/request.ts). Хуки —
 // в viewer-site.ts.
-import { CLIENT_SITE, IS_PHARMACY, SITES, isProfileSite } from "./site-profile";
+import { CLIENT_SITE, PROFILE, SITES, isProfileSite } from "./site-profile";
 
 export const VIEWER_SITE_COOKIE = "pm_viewer_site";
 const CHANGE_EVENT = "pm:viewer-site";
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
 
 /** Можно ли в этом экземпляре выбирать «свой» сайт. */
-export const VIEWER_SITE_SELECTABLE = !IS_PHARMACY && SITES.length > 1;
+export const VIEWER_SITE_SELECTABLE = PROFILE.viewerSelectable && SITES.length > 1;
 
 /** Значение куки «свой магазин», проверенное по профилю; иначе клиент профиля. */
 export function viewerSiteFromCookie(value: string | null | undefined): string {

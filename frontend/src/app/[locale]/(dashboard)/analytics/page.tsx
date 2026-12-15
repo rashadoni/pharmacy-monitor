@@ -23,10 +23,13 @@ import {
   type CategoryComparisonRow,
   type ForecastMover,
 } from "@/lib/api";
-import { SITES } from "@/lib/site-profile";
+import { PROFILE, SITES, siteTitle } from "@/lib/site-profile";
 
 // Цвет — по месту сайта в профиле: клиент первым (синий), дальше конкуренты.
-const SITE_PALETTE = ["#3b82f6", "#22c55e", "#f59e0b"] as const;
+// В кабинете со своей темой зелёный и красный значат цену, поэтому здесь их нет.
+const SITE_PALETTE = PROFILE.theme
+  ? (["#2b2f83", "#4fa3b8", "#b9791a"] as const)
+  : (["#3b82f6", "#22c55e", "#f59e0b"] as const);
 const SITE_COLORS: Record<string, string> = Object.fromEntries(
   SITES.map((site, position) => [site, SITE_PALETTE[position % SITE_PALETTE.length]]),
 );
@@ -121,7 +124,13 @@ function BrandShareSection() {
             <Tooltip formatter={(v: number, name: string) => [v, name]} />
             <Legend />
             {SITES.map((site) => (
-              <Bar key={site} dataKey={site} stackId="a" fill={SITE_COLORS[site]} />
+              <Bar
+                key={site}
+                dataKey={site}
+                name={PROFILE.theme ? siteTitle(site) : site}
+                stackId="a"
+                fill={SITE_COLORS[site]}
+              />
             ))}
           </BarChart>
         </ResponsiveContainer>

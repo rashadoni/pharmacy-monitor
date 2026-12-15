@@ -1,0 +1,12 @@
+[Unit]
+Description=Avromed Monitor — зеркало каталога раз в час
+
+[Timer]
+# Раз в час: ночные сборы и сбор Wolt (06:00 UTC) доходят до кабинета не позже
+# чем через час после своего конца.
+OnCalendar=*-*-* *:25:00
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target

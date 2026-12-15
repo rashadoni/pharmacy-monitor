@@ -36,6 +36,15 @@ describe("«свой магазин» у экземпляра электрони
   });
 });
 
+describe("кабинет Avromed", () => {
+  it("клиент один: кука чужого выбора не действует", async () => {
+    const m = await load("avromed");
+    expect(m.VIEWER_SITE_SELECTABLE).toBe(false);
+    expect(m.readViewerSite("pm_viewer_site=pharmonline")).toBe("aloe");
+    expect(m.viewerSites("aloe")).toEqual(["aloe", "pharmonline", "aptekonline"]);
+  });
+});
+
 describe("аптечный экземпляр", () => {
   it("выбор не действует: свой всегда pharmonline", async () => {
     const m = await load(undefined);

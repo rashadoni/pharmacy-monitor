@@ -29,6 +29,10 @@ def _stub(path: Path, body: str) -> None:
 
 
 class Sandbox:
+    # Кабинет Avromed (tests/test_avromed_infra.py) гоняет здесь свой сценарий.
+    SYNC = SYNC
+    PATHS = (("DST=/opt/electro-monitor", "dst"), ("ENV_FILE=/etc/electro-monitor/env", "env"))
+
     def __init__(self, tmp_path: Path):
         self.root = tmp_path
         self.src = tmp_path / "pharmacy"
@@ -120,11 +124,13 @@ fi
         _stub(self.bin / "sleep", "exit 0\n")
         _stub(self.bin / "pgrep", f'[[ -f "{self.state}/manual-command" ]]\n')
 
-        script = SYNC.read_text(encoding="utf-8")
+        script = self.SYNC.read_text(encoding="utf-8")
         for original, replacement in (
             ("SRC=/opt/pharmacy-monitor", f"SRC={self.src}"),
-            ("DST=/opt/electro-monitor", f"DST={self.dst}"),
-            ("ENV_FILE=/etc/electro-monitor/env", f"ENV_FILE={self.env}"),
+            *(
+                (line, f"{line.split('=', 1)[0]}={getattr(self, attribute)}")
+                for line, attribute in self.PATHS
+            ),
             ('PY="$SRC/.venv/bin/python"', f'PY="{self.bin}/python-instance"'),
             ("[[ $EUID -eq 0 ]] ||", "true ||"),
             # У учётки теста нет профиля входа с pnpm: в песочнице PATH — заглушки.

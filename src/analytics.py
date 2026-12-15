@@ -633,7 +633,15 @@ def category_comparison(
             # Формы выпуска и заведомо широкие корневые разделы не являются
             # товарными категориями и по-прежнему не создают шум в дашборде.
             if mapped is None:
-                if reason in {"blocked_broad_bucket", "blocked_dosage_form", "no_slug"}:
+                # Исключение — клиент, у которого широкий раздел и есть каталог
+                # (Avromed: «Лекарства» aloe.az): без него сравнение по категориям
+                # теряло бы основную часть товаров.
+                own_bucket = reason == "blocked_broad_bucket" and client_site == CLIENT_SITE
+                if not own_bucket and reason in {
+                    "blocked_broad_bucket",
+                    "blocked_dosage_form",
+                    "no_slug",
+                }:
                     continue
                 # Неизвестная или неоднозначная категория не должна скрывать
                 # реально matched SKU. Показываем её отдельной строкой под

@@ -1,0 +1,11 @@
+[Unit]
+Description=Avromed Monitor — ежедневно подтягивать выложенный код
+
+[Timer]
+# Вне часов аптечных сборов и через полчаса после электроники: две сборки
+# интерфейса сразу серверу тяжелы.
+OnCalendar=*-*-* 21:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

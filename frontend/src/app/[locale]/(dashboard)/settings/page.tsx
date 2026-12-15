@@ -8,6 +8,7 @@ import { useState } from "react";
 import { api, type NotifPrefs } from "@/lib/api";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ViewerSitePicker } from "@/components/viewer-site-picker";
+import { PROFILE } from "@/lib/site-profile";
 import { VIEWER_SITE_SELECTABLE } from "@/lib/viewer-site";
 import { passwordProblem, type PasswordProblem } from "@/lib/password-rule";
 
@@ -23,6 +24,7 @@ const PASSWORD_PROBLEM_TEXT = {
 export default function SettingsPage() {
   const router = useRouter();
   const t = useTranslations("settings");
+  const tCabinet = useTranslations("cabinet");
   const tCommon = useTranslations("common");
   const tAuth = useTranslations("auth");
   const meQ = useQuery({ queryKey: ["me"], queryFn: api.me });
@@ -57,11 +59,12 @@ export default function SettingsPage() {
         </Section>
       )}
 
-      <NotificationsSection email={meQ.data?.email} />
+      {PROFILE.letters && <NotificationsSection email={meQ.data?.email} />}
 
       <ChangePasswordSection />
 
-      <IntegrationsStatusSection />
+      {/* Сборщиков у зеркала нет — показывать состояние их прокси незачем. */}
+      {!PROFILE.catalogReadOnly && <IntegrationsStatusSection />}
 
       {/* Phase 4.6 — link to pricing settings sub-page */}
       <Section title={t("pricing_section_title")} icon={DollarSign}>
@@ -85,7 +88,7 @@ export default function SettingsPage() {
           >
             <div>
               <div className="font-medium text-sm">{t("users_link_label")}</div>
-              <div className="text-xs text-muted-foreground mt-0.5">{t("users_link_hint")}</div>
+              <div className="text-xs text-muted-foreground mt-0.5">{PROFILE.letters ? t("users_link_hint") : tCabinet("users_hint")}</div>
             </div>
             <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
           </Link>
@@ -310,7 +313,11 @@ function NotificationsSection({ email }: { email?: string }) {
             />
           </div>
 
-          <div className="pt-3 border-t border-border">
+          <div
+            className="pt-3 border-t border-border"
+            // Бот не заведён: подсказка «впишите токен на сервере» — не для клиента.
+            hidden={PROFILE.catalogReadOnly && !integrationsQ.data?.telegram}
+          >
             <div className="text-sm font-medium mb-1.5 flex items-center gap-1.5">
               <Send className="h-4 w-4" />
               {t("telegram")}

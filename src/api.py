@@ -83,7 +83,7 @@ from fastapi import (
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import case, desc, func, or_, select
 from sqlalchemy.orm import Session, aliased, defer, selectinload
@@ -232,6 +232,34 @@ async def _request_id_middleware(request: Request, call_next):
         clear_contextvars()
     response.headers[_REQUEST_ID_HEADER] = request_id
     return response
+
+
+# Каталог экземпляра с зеркалом (src/mirror.py) — чужой: пары, разделы,
+# закреплённые ссылки и сборы правятся там, где каталог собран, а здесь правку
+# стёрло бы следующее зеркало. Открыто то, что у экземпляра своё.
+_MIRRORED_WRITABLE = (
+    "/api/v1/dash/me/",
+    "/api/v1/dash/digest/",
+    "/api/v1/dash/recipients",
+    "/api/v1/dash/alerts/",
+    "/api/v1/dash/settings/",
+    "/api/v1/inventory/",
+)
+
+
+@app.middleware("http")
+async def _mirrored_catalogue_is_read_only(request: Request, call_next):
+    if (
+        site_profile.is_mirrored()
+        and request.method not in {"GET", "HEAD", "OPTIONS"}
+        and request.url.path.startswith("/api/")
+        and not request.url.path.startswith(_MIRRORED_WRITABLE)
+    ):
+        return JSONResponse(
+            {"detail": "the catalogue of this instance is a mirror: it is not edited here"},
+            status_code=409,
+        )
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -1014,12 +1042,12 @@ def _send_login_link(db: Session, email: str, *, invite: bool = False) -> LoginL
     if needs_password:
         link = f"{public_url}/auth/link/password#token={token}"
         welcome = (
-            "<p>Sizə Pharmacy Monitor monitorinq paneli üçün giriş açıldı.</p>"
-            "<p>Вам открыт доступ к панели Pharmacy Monitor.</p>"
+            f"<p>Sizə {site_profile.APP_NAME} monitorinq paneli üçün giriş açıldı.</p>"
+            f"<p>Вам открыт доступ к панели {site_profile.APP_NAME}.</p>"
             if invite
             else ""
         )
-        subject = "Pharmacy Monitor — parol yaradın / создайте пароль"
+        subject = f"{site_profile.APP_NAME} — parol yaradın / создайте пароль"
         intro = (
             f"{welcome}"
             "<p>Daxil olmaq üçün parol təyin edin (keçid 30 dəqiqə qüvvədədir):</p>"
@@ -1027,7 +1055,7 @@ def _send_login_link(db: Session, email: str, *, invite: bool = False) -> LoginL
         )
     else:
         link = f"{public_url}/auth/link#token={token}"
-        subject = "Pharmacy Monitor — giriş keçidi / ссылка для входа"
+        subject = f"{site_profile.APP_NAME} — giriş keçidi / ссылка для входа"
         intro = (
             "<p>Daxil olmaq üçün keçid (30 dəqiqə qüvvədədir):</p>"
             "<p>Ссылка для входа (действует 30 минут):</p>"
@@ -3473,6 +3501,23 @@ def dash_wolt_export(
             "Cache-Control": "no-store",
         },
     )
+
+
+@app.get("/api/v1/dash/position")
+def dash_position(
+    user: storage.TenantUser = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """Где клиент дешевле и где дороже конкурентов: сайты и Wolt отдельно."""
+    from src import position, wolt
+
+    if not site_profile.is_pharmacy():
+        raise HTTPException(status_code=404, detail="not available in this instance")
+    _require_financial_policy_ready(db, tenant_id=user.tenant_id)
+    rows: list[dict[str, Any]] = []
+    if _has_ok_run(db, tenant_id=user.tenant_id):
+        rows = _comparison_rows(db, tenant_id=user.tenant_id, include_unavailable=True)
+    return position.build(rows, wolt.comparison(db))
 
 
 @app.get("/api/v1/dash/category-comparison", response_model=list[CategoryComparisonOut])

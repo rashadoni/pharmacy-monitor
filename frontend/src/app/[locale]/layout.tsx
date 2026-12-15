@@ -36,10 +36,14 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
-  ],
+  // У экземпляра со своим видом верхняя панель цветная — полоса браузера под неё.
+  themeColor:
+    PROFILE.theme === "avromed"
+      ? "#2b2f83"
+      : [
+          { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+          { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+        ],
 };
 
 export function generateStaticParams() {
@@ -81,7 +85,7 @@ export default async function LocaleLayout({
   );
 
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={locale} data-theme={PROFILE.theme ?? undefined} suppressHydrationWarning>
       <body className="min-h-screen antialiased">
         <NextIntlClientProvider locale={locale} messages={messages}>
           <ViewerSiteProvider site={viewerSite}>

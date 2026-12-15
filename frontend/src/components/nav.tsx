@@ -123,7 +123,7 @@ export function SideNav() {
           {NAV_SITES.map((item) => (
             <NavLink key={item.href} href={item.href} icon={item.icon} label={item.label} pathname={pathname} />
           ))}
-          {PROFILE.pharmacyPages && (
+          {PROFILE.wolt && (
             <NavLink href="/wolt" icon={ShoppingBag} label={t("wolt")} pathname={pathname} />
           )}
         </NavSection>
@@ -194,7 +194,7 @@ export function BottomNav() {
       label: t("section_sites"),
       items: [
         ...NAV_SITES.map((item) => ({ href: item.href, label: item.label, icon: item.icon })),
-        ...(PROFILE.pharmacyPages ? [{ href: "/wolt", label: t("wolt"), icon: ShoppingBag }] : []),
+        ...(PROFILE.wolt ? [{ href: "/wolt", label: t("wolt"), icon: ShoppingBag }] : []),
       ],
     },
     {

@@ -5007,9 +5007,80 @@ def _persist_chunks(
 
 @click.group()
 @click.option("--log-level", default="INFO")
-def cli(log_level: str) -> None:
+@click.pass_context
+def cli(ctx: click.Context, log_level: str) -> None:
     """Pharmacy Monitor CLI."""
     _setup_logging(log_level)
+    if site_profile.is_mirrored() and ctx.invoked_subcommand not in _MIRRORED_COMMANDS:
+        raise click.ClickException(
+            f"the {site_profile.PROFILE.name!r} instance mirrors the catalogue of "
+            f"{site_profile.PROFILE.mirror_of!r}: {ctx.invoked_subcommand} is not run here"
+        )
+
+
+# Команды экземпляра, чей каталог — зеркало (src/mirror.py). Список разрешённых,
+# а не запрещённых: новая команда сбора не должна открыться здесь сама.
+_MIRRORED_COMMANDS = frozenset(
+    {"init-db", "mirror", "alert", "tenant", "recipient", "notify", "health-check", "api"}
+)
+
+
+@cli.group("mirror")
+def mirror_group() -> None:
+    """Каталог из базы другого экземпляра (src/mirror.py, docs/AVROMED.md)."""
+
+
+@mirror_group.command("sync")
+@click.option("--force", is_flag=True, help="Сверить всё, даже если новых сборов не было.")
+def mirror_sync(force: bool) -> None:
+    """Подтянуть каталог, пары и цены; пересчитать сигналы и рекомендации."""
+    from src import mirror
+
+    if not site_profile.is_mirrored():
+        raise click.ClickException("this instance collects its own catalogue")
+    source_url = os.environ.get(mirror.SOURCE_ENV, "").strip()
+    target_url = os.environ.get("DATABASE_URL", "").strip()
+    if not source_url or not target_url:
+        raise click.ClickException(f"{mirror.SOURCE_ENV} and DATABASE_URL must both be set")
+    try:
+        # До первой записи: база обязана быть своей, а не базой источника.
+        storage.init_db()
+        result = mirror.sync(source_url, target_url, force=force)
+        click.echo(f"mirror: {result.status}")
+        for name, (added, changed, removed) in result.changes.items():
+            if added or changed or removed:
+                click.echo(f"  {name}: +{added} ~{changed} -{removed}")
+        if result.status == "source_busy":
+            return
+        with storage.make_session()() as session:
+            published = mirror.publish(session)
+        if published["runs"]:
+            click.echo(
+                f"published: runs={published['runs']} alerts={published['alerts']} "
+                f"recommendations={published['actions']}"
+            )
+    except (mirror.MirrorError, storage.DatabaseOfAnotherProfile) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
+@mirror_group.command("grants")
+@click.option("--role", required=True, help="Роль PostgreSQL экземпляра с зеркалом.")
+@click.option("--apply", "apply_", is_flag=True, help="Исполнить, а не напечатать.")
+def mirror_grants(role: str, apply_: bool) -> None:
+    """Права роли в базе-источнике; запускает экземпляр, чей это каталог."""
+    from src import mirror
+
+    if site_profile.is_mirrored():
+        raise click.ClickException("grants are given by the instance that owns the catalogue")
+    try:
+        sql = mirror.grants_sql(role)
+        if not apply_:
+            click.echo(sql, nl=False)
+            return
+        mirror.apply_grants(os.environ.get("DATABASE_URL", "").strip(), role)
+        click.echo(f"granted: {role} reads the catalogue columns only")
+    except (mirror.MirrorError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 @cli.command("init-db")
@@ -5344,9 +5415,9 @@ def _dispatch_health_alert_email(
         return None
 
     subject = (
-        "Pharmacy Monitor — RECOVERED"
+        f"{site_profile.APP_NAME} — RECOVERED"
         if decision.action == "recovery"
-        else f"Pharmacy Monitor — {report.status.upper()}"
+        else f"{site_profile.APP_NAME} — {report.status.upper()}"
     )
     html_body = render_alert_html(report)
     left_out = [i for i in full_report.issues if i not in report.issues]

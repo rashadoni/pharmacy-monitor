@@ -17,7 +17,14 @@ import { pathWithSearch } from "@/lib/locale-path";
  * pathname с новым locale-префиксом. Client-side навигация, no reload.
  * Deep links `/az/comparison` работают через share.
  */
-export function LocaleSwitcher({ compact = false }: { compact?: boolean }) {
+export function LocaleSwitcher({
+  compact = false,
+  onBar = false,
+}: {
+  compact?: boolean;
+  /** На цветной верхней панели: коды языков без флагов. */
+  onBar?: boolean;
+}) {
   const current = useLocale() as Locale;
   const t = useTranslations("settings");
   const router = useRouter();
@@ -33,6 +40,32 @@ export function LocaleSwitcher({ compact = false }: { compact?: boolean }) {
       // если ты на /az/comparison → switch to en → /en/comparison.
       router.replace(pathWithSearch(pathname, searchParams.toString()), { locale: next });
     });
+  }
+
+  if (onBar) {
+    return (
+      <div className="inline-flex text-sm" role="group" aria-label={t("language")}>
+        {locales.map((loc) => (
+          <button
+            key={loc}
+            type="button"
+            onClick={() => changeLocale(loc)}
+            disabled={pending}
+            aria-pressed={loc === current}
+            aria-label={localeNames[loc]}
+            lang={loc}
+            className={
+              "min-h-11 min-w-10 px-2 uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-foreground " +
+              (loc === current
+                ? "font-semibold text-primary-foreground"
+                : "text-primary-foreground/75 hover:text-primary-foreground")
+            }
+          >
+            {loc}
+          </button>
+        ))}
+      </div>
+    );
   }
 
   return (

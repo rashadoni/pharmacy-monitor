@@ -1250,7 +1250,7 @@ def render_alert_html(report: HealthReport, *, note: str | None = None) -> str:
                 background:#fff;border-radius:12px;border:1px solid #e5e5e7;overflow:hidden;">
       <div style="padding:18px 24px;border-bottom:1px solid #f0f0f3;">
         <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#86868b;">
-          Pharmacy Monitor — Health Check
+          {site_profile.APP_NAME} — Health Check
         </div>
         <div style="font-size:22px;font-weight:600;color:{color};margin-top:4px;">
           {title}
