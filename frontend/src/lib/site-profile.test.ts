@@ -86,6 +86,9 @@ describe("кабинет Avromed", () => {
   it("у других экземпляров каталог правится; вид свой только у аптечного", () => {
     expect(PHARMACY.theme).toBe("graphite");
     expect(ELECTRONICS.theme).toBeNull();
+    // Главная и время словами — свои поля, не тема: электроника как была.
+    expect([PHARMACY.home, AVROMED.home, ELECTRONICS.home]).toEqual(["scoreboard", "position", "system"]);
+    expect([PHARMACY.azTimeWords, AVROMED.azTimeWords, ELECTRONICS.azTimeWords]).toEqual([true, true, false]);
     for (const profile of [PHARMACY, ELECTRONICS]) {
       expect(profile.catalogReadOnly).toBe(false);
       expect(profile.woltOwnVenue).toBe(false);

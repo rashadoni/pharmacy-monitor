@@ -15,11 +15,12 @@ import {
   type PositionSide,
   type SystemStatus,
 } from "@/lib/api";
-import { SITES, siteDomain } from "@/lib/site-profile";
-import { formatNumber, formatPrice, formatRelative } from "@/lib/utils";
+import { beatenPrice, PriceLink } from "@/components/price-link";
+import { PROFILE, siteDomain } from "@/lib/site-profile";
+import { mergeBeaten, shares, verdict, type Platform } from "@/lib/scoreboard";
+import { formatNumber, formatRelative } from "@/lib/utils";
 
 type Rival = PositionSide["rivals"][number];
-type Platform = "site" | "wolt";
 
 // Сервер отдаёт по восемь строк на площадку (src/position.py, BEATEN_LIMIT): больше
 // восьми из объединения могли бы оказаться не самыми большими разницами.
@@ -27,7 +28,6 @@ const BEATEN_ROWS = 8;
 
 export function PriceScoreboard({ status }: { status?: SystemStatus }) {
   const t = useTranslations("overview");
-  const tCabinet = useTranslations("cabinet");
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const positionQ = useQuery({ queryKey: ["position"], queryFn: api.position });
@@ -40,7 +40,7 @@ export function PriceScoreboard({ status }: { status?: SystemStatus }) {
         message={
           isFullCatalogTrustError(positionQ.error)
             ? tCommon("financial_data_paused")
-            : tCabinet("load_error")
+            : t("score_load_error")
         }
         retryLabel={tCommon("retry")}
         onRetry={() => void positionQ.refetch()}
@@ -53,12 +53,7 @@ export function PriceScoreboard({ status }: { status?: SystemStatus }) {
     return info?.last_seen_at ? formatRelative(info.last_seen_at, locale) : null;
   };
   const woltUpdated = data.wolt.updated_at ? formatRelative(data.wolt.updated_at, locale) : null;
-  const beaten = [
-    ...data.sites.beaten.map((row) => ({ row, platform: "site" as Platform })),
-    ...data.wolt.beaten.map((row) => ({ row, platform: "wolt" as Platform })),
-  ]
-    .sort((a, b) => b.row.gap_pct - a.row.gap_pct)
-    .slice(0, BEATEN_ROWS);
+  const beaten = mergeBeaten(data.sites.beaten, data.wolt.beaten, BEATEN_ROWS);
 
   return (
     <div className="space-y-8">
@@ -66,19 +61,20 @@ export function PriceScoreboard({ status }: { status?: SystemStatus }) {
         heading={t("score_sites")}
         sub={t("score_sites_sub", { domain: siteDomain(data.sites.own) })}
         href="/comparison"
-        linkLabel={tCabinet("sites_link")}
+        linkLabel={t("score_sites_link")}
         rivals={data.sites.rivals}
         updated={(rival) => siteUpdated(rival.key)}
       />
       <RivalGroup
         heading={t("score_wolt")}
         sub={
-          SITES.includes(data.wolt.own)
-            ? tCabinet("wolt_own_site", { name: data.wolt.own_title })
-            : tCabinet("wolt_own", { name: data.wolt.own_title })
+          // Своей аптеки на Wolt может не быть: тогда рядом стоят цены с сайта.
+          PROFILE.woltOwnVenue
+            ? t("score_wolt_own_venue", { name: data.wolt.own_title })
+            : t("score_wolt_own_site", { name: data.wolt.own_title })
         }
         href="/wolt"
-        linkLabel={tCabinet("wolt_link")}
+        linkLabel={t("score_wolt_link")}
         rivals={data.wolt.rivals}
         updated={() => woltUpdated}
       />
@@ -102,7 +98,7 @@ function RivalGroup({
   rivals: Rival[];
   updated: (rival: Rival) => string | null;
 }) {
-  const tCabinet = useTranslations("cabinet");
+  const t = useTranslations("overview");
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
@@ -121,7 +117,7 @@ function RivalGroup({
       </div>
       {rivals.length === 0 ? (
         <p className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">
-          {tCabinet("no_pairs")}
+          {t("score_no_pairs")}
         </p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -138,24 +134,23 @@ function RivalGroup({
 
 function RivalCard({ rival, updated }: { rival: Rival; updated: string | null }) {
   const t = useTranslations("overview");
-  const tCabinet = useTranslations("cabinet");
   const locale = useLocale();
-  const total = rival.own_cheaper + rival.same_price + rival.own_dearer;
-  const pct = (part: number) => (total > 0 ? (part / total) * 100 : 0);
-  const verdict =
-    rival.own_cheaper > rival.own_dearer
-      ? { text: t("verdict_we"), tone: "text-success" }
-      : rival.own_dearer > rival.own_cheaper
-        ? { text: t("verdict_they"), tone: "text-destructive" }
-        : { text: t("verdict_even"), tone: "text-muted-foreground" };
-  if (total === 0) {
+  const said = verdict(rival);
+  if (said === "none") {
     return (
       <article className="flex h-full flex-col rounded-xl border border-border bg-card p-5">
         <h3 className="font-semibold">{rival.title}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">{tCabinet("no_pairs")}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t("score_no_pairs")}</p>
       </article>
     );
   }
+  const VERDICTS = {
+    we: { text: t("verdict_we"), tone: "text-success" },
+    they: { text: t("verdict_they"), tone: "text-destructive" },
+    even: { text: t("verdict_even"), tone: "text-muted-foreground" },
+  } as const;
+  const headline = VERDICTS[said];
+  const widths = shares(rival);
   const parts = [
     { value: rival.own_cheaper, label: t("legend_cheaper"), bar: "bg-success", text: "text-success" },
     { value: rival.same_price, label: t("legend_same"), bar: "bg-muted-foreground/35", text: "text-foreground" },
@@ -164,10 +159,10 @@ function RivalCard({ rival, updated }: { rival: Rival; updated: string | null })
   return (
     <article className="flex h-full flex-col rounded-xl border border-border bg-card p-5">
       <h3 className="font-semibold">{rival.title}</h3>
-      <p className={`mt-1 text-lg font-bold ${verdict.tone}`}>{verdict.text}</p>
+      <p className={`mt-1 text-lg font-bold ${headline.tone}`}>{headline.text}</p>
       <div className="mt-4 flex h-2.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
-        {parts.map((part) => (
-          <span key={part.label} className={part.bar} style={{ width: `${pct(part.value)}%` }} />
+        {parts.map((part, index) => (
+          <span key={part.label} className={part.bar} style={{ width: `${widths[index]}%` }} />
         ))}
       </div>
       <dl className="mt-4 grid grid-cols-3 gap-2">
@@ -181,8 +176,8 @@ function RivalCard({ rival, updated }: { rival: Rival; updated: string | null })
         ))}
       </dl>
       <p className="mt-auto pt-4 text-xs text-muted-foreground">
-        {tCabinet("common_items", { count: rival.common })}
-        {updated && <> · {tCabinet("updated", { when: updated })}</>}
+        {t("score_common_items", { count: rival.common })}
+        {updated && <> · {t("score_updated", { when: updated })}</>}
       </p>
     </article>
   );
@@ -190,10 +185,8 @@ function RivalCard({ rival, updated }: { rival: Rival; updated: string | null })
 
 function BeatenTable({ rows }: { rows: { row: BeatenRow; platform: Platform }[] }) {
   const t = useTranslations("overview");
-  const tCabinet = useTranslations("cabinet");
   const locale = useLocale();
-  // Таблетка стоит копейки: до сотых две разные цены за штуку сошлись бы в одну.
-  const price = (row: BeatenRow, value: number) => formatPrice(value, locale, row.per_unit ? 4 : 2);
+  const price = (row: BeatenRow, value: number) => beatenPrice(row, value, locale);
   return (
     <section className="space-y-3" aria-labelledby="beaten-title">
       <div>
@@ -204,7 +197,7 @@ function BeatenTable({ rows }: { rows: { row: BeatenRow; platform: Platform }[] 
       </div>
       {rows.length === 0 ? (
         <p className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">
-          {tCabinet("beaten_none")}
+          {t("score_beaten_none")}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
@@ -226,10 +219,10 @@ function BeatenTable({ rows }: { rows: { row: BeatenRow; platform: Platform }[] 
                     <td className="px-4 py-3 align-top">
                       <span className="[overflow-wrap:anywhere]">{row.name}</span>
                       {row.per_unit && (
-                        <span className="block text-xs text-muted-foreground">{tCabinet("per_unit")}</span>
+                        <span className="block text-xs text-muted-foreground">{t("score_per_unit")}</span>
                       )}
                       <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground md:hidden">
-                        <PriceLink url={row.own_url}>{tCabinet("own_price", { price: price(row, row.own_price) })}</PriceLink>
+                        <PriceLink url={row.own_url}>{t("score_own_price", { price: price(row, row.own_price) })}</PriceLink>
                         {" · "}
                         <PriceLink url={row.rival_url}>
                           {row.rival} ({tag}) {price(row, row.rival_price)}
@@ -259,20 +252,6 @@ function BeatenTable({ rows }: { rows: { row: BeatenRow; platform: Platform }[] 
         </div>
       )}
     </section>
-  );
-}
-
-function PriceLink({ url, children }: { url: string | null; children: React.ReactNode }) {
-  if (!url) return <>{children}</>;
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-current"
-    >
-      {children}
-    </a>
   );
 }
 
