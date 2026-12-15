@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowRight,
   ChevronDown,
   ChevronRight,
   CheckCircle2,
@@ -24,7 +25,7 @@ import {
 import { OnboardingTip } from "@/components/onboarding-tip";
 import { PositionHome } from "@/components/position-home";
 import { QuickActions } from "@/components/quick-actions";
-import { formatNumber, formatRelative, formatPrice } from "@/lib/utils";
+import { formatAmount, formatNumber, formatRelative } from "@/lib/utils";
 import { categoryDisplayLabel } from "@/lib/category-label";
 import { runProductCount, siteProductCount } from "@/lib/run-counts";
 import { ProductCountText } from "@/components/product-count";
@@ -35,11 +36,169 @@ import {
 } from "@/components/run-status";
 import { MetricStrip } from "@/components/metric-strip";
 import { PROFILE } from "@/lib/site-profile";
+import { Link } from "@/i18n/navigation";
 import { useViewerSite } from "@/lib/viewer-site";
 
 export default function OverviewPage() {
-  // У экземпляра со своим видом главная другая: ответ о ценах, а не прогоны.
-  return PROFILE.theme === "avromed" ? <PositionHome /> : <SystemOverview />;
+  // Кабинет Avromed и аптечный экземпляр начинают с ответа о ценах; прогоны и
+  // состояние системы у аптечного — свёрнутым блоком внизу. Электроника — как была.
+  if (PROFILE.theme === "avromed") return <PositionHome />;
+  if (PROFILE.theme === "graphite") return <PharmacyHome />;
+  return <SystemOverview />;
+}
+
+const HOME_ACTIONS = 5;
+
+function PharmacyHome() {
+  const tCommon = useTranslations("common");
+  const healthQ = useQuery({
+    queryKey: ["system-status"],
+    queryFn: api.systemStatus,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  });
+  const status = healthQ.data;
+  const notices = (
+    <>
+      {status?.product_policy?.policy_ready === false && (
+        <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
+          {tCommon("financial_data_paused")}
+        </div>
+      )}
+      {status?.status === "degraded" && status?.product_policy?.policy_ready !== false && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+          {tCommon("system_degraded")}
+        </div>
+      )}
+    </>
+  );
+  return (
+    <PositionHome aside={<QuickActions />} notices={notices}>
+      <TodayActions limit={HOME_ACTIONS} />
+      {status && <CollectionDetails status={status} />}
+    </PositionHome>
+  );
+}
+
+function TodayActions({ limit }: { limit: number }) {
+  const t = useTranslations("overview");
+  const tCommon = useTranslations("common");
+  const locale = useLocale();
+  const viewerSite = useViewerSite();
+  const [all, setAll] = useState(false);
+  const recommendationsQ = useQuery({
+    queryKey: ["roi-recommendations", viewerSite, locale],
+    queryFn: () => api.roiRecommendations(viewerSite, locale),
+  });
+  const items = recommendationsQ.data?.items ?? [];
+  const shown = all ? items.slice(0, 10) : items.slice(0, limit);
+  return (
+    <section aria-labelledby="today-actions" className="space-y-3">
+      <div>
+        <h2 id="today-actions" className="text-lg font-bold">
+          {t("today_actions")}
+        </h2>
+        {recommendationsQ.data?.provenance.run_id != null && (
+          <p className="text-xs text-muted-foreground">
+            {t("recommendations_provenance", {
+              run: recommendationsQ.data.provenance.run_id,
+              completed: formatRelative(recommendationsQ.data.provenance.run_finished_at, locale),
+            })}
+          </p>
+        )}
+      </div>
+      {recommendationsQ.isLoading && <div className="text-sm text-muted-foreground">{tCommon("loading")}</div>}
+      {recommendationsQ.isError && (
+        <div className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm text-warning">
+          {isVerifiedScanPendingError(recommendationsQ.error)
+            ? t("recommendations_waiting_verified")
+            : friendlyError(recommendationsQ.error, locale)}
+        </div>
+      )}
+      {recommendationsQ.data && items.length === 0 && (
+        <div className="text-sm text-muted-foreground">{t("no_actions")}</div>
+      )}
+      <div className="space-y-2">
+        {shown.map((a, i) => (
+          <ActionRow key={i} action={a} />
+        ))}
+      </div>
+      {items.length > limit && (
+        <button
+          type="button"
+          onClick={() => setAll(!all)}
+          aria-expanded={all}
+          className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline md:min-h-0"
+        >
+          {all ? t("actions_less") : t("actions_more", { count: Math.min(items.length, 10) })}
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** Прогоны и состояние системы — одной строкой, подробности по нажатию. */
+function CollectionDetails({ status }: { status: SystemStatus }) {
+  const t = useTranslations("overview");
+  const latestBySiteQ = useQuery({
+    queryKey: ["runs-latest-by-site"],
+    queryFn: api.runsLatestBySite,
+  });
+  const late = status.sites.some(
+    (site) => site.hours_since == null || site.hours_since > site.max_age_hours,
+  );
+  const ok = status.status === "up" && status.full_catalog_verified && !late;
+  // Когда что-то не так, блок открыт сразу; дальше открывает и закрывает человек.
+  const [open, setOpen] = useState<boolean | null>(null);
+  const expanded = open ?? !ok;
+  const Icon = ok ? CheckCircle2 : AlertTriangle;
+  return (
+    <section className="rounded-xl border border-border bg-card" aria-labelledby="collection-title">
+      <button
+        type="button"
+        onClick={() => setOpen(!expanded)}
+        aria-expanded={expanded}
+        aria-controls="collection-body"
+        className="flex w-full items-center gap-3 px-5 py-4 text-left"
+      >
+        <Icon className={`h-5 w-5 shrink-0 ${ok ? "text-success" : "text-warning"}`} aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span id="collection-title" className="block font-semibold">
+            {t("collect_title")}
+          </span>
+          <span className={`block text-sm ${ok ? "text-muted-foreground" : "text-warning"}`}>
+            {ok ? t("collect_ok") : t("collect_attention")}
+          </span>
+        </span>
+        <span className="hidden text-sm font-semibold text-primary sm:inline">
+          {expanded ? t("collect_hide") : t("collect_show")}
+        </span>
+        {expanded ? (
+          <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+        ) : (
+          <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+        )}
+      </button>
+      {expanded && (
+        <div id="collection-body" className="space-y-6 border-t border-border p-5">
+          <SystemTruthPanel status={status} />
+          <SiteStalenessPanel sites={status.sites} />
+          <LatestRunsBySitePanel
+            items={latestBySiteQ.data ?? []}
+            loading={latestBySiteQ.isLoading}
+          />
+          <Link
+            href="/runs"
+            prefetch={false}
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline md:min-h-0"
+          >
+            {t("all_runs")}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
+    </section>
+  );
 }
 
 function SystemOverview() {
@@ -590,7 +749,7 @@ function ActionRow({ action }: { action: RoiAction }) {
               title={t("unit_gap_hint")}
             >
               {gapPositive ? "+" : ""}
-              {formatPrice(action.unit_gap_azn ?? 0, locale)}{" "}
+              {formatAmount(action.unit_gap_azn ?? 0, locale)}{" "}
               {t("unit_gap_label")}
             </div>
             <div className="text-[11px] text-muted-foreground tabular-nums">
