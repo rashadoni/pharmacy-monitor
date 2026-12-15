@@ -11,7 +11,8 @@ import { Link } from "@/i18n/navigation";
 import { api, isFullCatalogTrustError, type BeatenRow, type PositionSide } from "@/lib/api";
 import { barShares } from "@/lib/position";
 import { SITES, siteDomain } from "@/lib/site-profile";
-import { formatNumber, formatPrice, formatRelative } from "@/lib/utils";
+import { beatenPrice, PriceLink } from "@/components/price-link";
+import { formatNumber, formatRelative } from "@/lib/utils";
 
 export function PositionHome() {
   const t = useTranslations("cabinet");
@@ -229,8 +230,6 @@ function BeatenList({ rows, locale }: { rows: BeatenRow[]; locale: string }) {
   return (
     <ul className="divide-y divide-border pb-3 pt-1">
       {rows.map((row) => {
-        // Таблетка стоит копейки: до сотых две разные цены за штуку сошлись бы в одну.
-        const digits = row.per_unit ? 4 : 2;
         return (
           <li
             key={`${row.name}|${row.rival}`}
@@ -242,11 +241,11 @@ function BeatenList({ rows, locale }: { rows: BeatenRow[]; locale: string }) {
             </span>
             <span className="col-span-2 text-xs tabular-nums text-muted-foreground">
               <PriceLink url={row.own_url}>
-                {t("own_price", { price: formatPrice(row.own_price, locale, digits) })}
+                {t("own_price", { price: beatenPrice(row, row.own_price, locale) })}
               </PriceLink>
               {" · "}
               <PriceLink url={row.rival_url}>
-                {t("rival_price", { name: row.rival, price: formatPrice(row.rival_price, locale, digits) })}
+                {t("rival_price", { name: row.rival, price: beatenPrice(row, row.rival_price, locale) })}
               </PriceLink>
               {row.per_unit && <> · {t("per_unit")}</>}
             </span>
@@ -254,20 +253,6 @@ function BeatenList({ rows, locale }: { rows: BeatenRow[]; locale: string }) {
         );
       })}
     </ul>
-  );
-}
-
-function PriceLink({ url, children }: { url: string | null; children: React.ReactNode }) {
-  if (!url) return <>{children}</>;
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-current"
-    >
-      {children}
-    </a>
   );
 }
 

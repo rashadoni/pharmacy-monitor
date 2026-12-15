@@ -48,11 +48,22 @@ export type SiteProfile = {
   viewerSelectable: boolean;
   /**
    * Свой вид экземпляра: палитра и шрифт — `[data-theme]` в globals.css.
-   * «avromed» — кабинет: меню верхней панелью, главная начинается с ответа «где
-   * мы дешевле, где дороже». «graphite» — аптечный: те же страницы и боковое
-   * меню, только своя палитра, шрифт и вход. Пусто — общий вид.
+   * «avromed» — кабинет: меню верхней панелью. «graphite» — аптечный: боковое
+   * меню, своя палитра, шрифт и вход. Пусто — общий вид. Какая главная и как
+   * писать время — отдельные поля ниже, а не тема.
    */
   theme: "avromed" | "graphite" | null;
+  /**
+   * Главная: «position» — две площадки кабинета Avromed (components/position-home),
+   * «scoreboard» — карточки по конкурентам аптечного (components/pharmacy-home),
+   * «system» — прогоны и состояние системы.
+   */
+  home: "position" | "scoreboard" | "system";
+  /**
+   * Время на az словами («6 saat əvvəl»): Chromium az не знает и пишет «-6 h».
+   * Поле не трогает запись чисел — у неё своё правило в lib/utils.ts.
+   */
+  azTimeWords: boolean;
 };
 
 export const PHARMACY: SiteProfile = {
@@ -75,6 +86,8 @@ export const PHARMACY: SiteProfile = {
   letters: true,
   viewerSelectable: false,
   theme: "graphite",
+  home: "scoreboard",
+  azTimeWords: true,
 };
 
 export const ELECTRONICS: SiteProfile = {
@@ -97,6 +110,8 @@ export const ELECTRONICS: SiteProfile = {
   letters: true,
   viewerSelectable: true,
   theme: null,
+  home: "system",
+  azTimeWords: false,
 };
 
 /** Кабинет партнёра Biznesdoktor: клиент Avromed, его сайт — aloe.az (docs/AVROMED.md). */
@@ -116,6 +131,8 @@ export const AVROMED: SiteProfile = {
   letters: false,
   viewerSelectable: false,
   theme: "avromed",
+  home: "position",
+  azTimeWords: true,
 };
 
 const PROFILES: Readonly<Record<string, SiteProfile>> = {
