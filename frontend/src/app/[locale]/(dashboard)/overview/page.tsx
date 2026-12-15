@@ -24,6 +24,7 @@ import {
 } from "@/lib/api";
 import { OnboardingTip } from "@/components/onboarding-tip";
 import { PositionHome } from "@/components/position-home";
+import { PriceScoreboard } from "@/components/price-scoreboard";
 import { QuickActions } from "@/components/quick-actions";
 import { formatAmount, formatNumber, formatRelative } from "@/lib/utils";
 import { categoryDisplayLabel } from "@/lib/category-label";
@@ -50,6 +51,7 @@ export default function OverviewPage() {
 const HOME_ACTIONS = 5;
 
 function PharmacyHome() {
+  const t = useTranslations("overview");
   const tCommon = useTranslations("common");
   const healthQ = useQuery({
     queryKey: ["system-status"],
@@ -58,21 +60,27 @@ function PharmacyHome() {
     staleTime: 30_000,
   });
   const status = healthQ.data;
-  // «Финансовые данные на паузе» скажет сама карточка цен: второй раз не повторяем.
-  const notices = (
-    <>
+  return (
+    <div className="space-y-8">
+      <header className="flex items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold md:text-[1.75rem] md:leading-9">{t("score_title")}</h1>
+          <p className="max-w-[70ch] text-sm text-muted-foreground">{t("score_subtitle")}</p>
+        </div>
+        <div className="shrink-0">
+          <QuickActions />
+        </div>
+      </header>
+      {/* «Финансовые данные на паузе» скажет сам блок цен: второй раз не повторяем. */}
       {status?.status === "degraded" && status?.product_policy?.policy_ready !== false && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           {tCommon("system_degraded")}
         </div>
       )}
-    </>
-  );
-  return (
-    <PositionHome aside={<QuickActions />} notices={notices}>
+      <PriceScoreboard status={status} />
       <TodayActions limit={HOME_ACTIONS} />
       {status && <CollectionDetails status={status} />}
-    </PositionHome>
+    </div>
   );
 }
 
@@ -86,7 +94,7 @@ function TodayActions({ limit }: { limit: number }) {
     queryKey: ["roi-recommendations", viewerSite, locale],
     queryFn: () => api.roiRecommendations(viewerSite, locale),
   });
-  // «Конкурент дешевле» уже стоит выше, в списке «Здесь нас обходят»: здесь — остальное.
+  // «Конкурент дешевле» уже стоит выше, в таблице «где нас обходят»: здесь — остальное.
   const items = (recommendationsQ.data?.items ?? []).filter((a) => a.type !== "undercut");
   const shown = all ? items : items.slice(0, limit);
   return (
